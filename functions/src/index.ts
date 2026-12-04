@@ -26,9 +26,7 @@ import {setGlobalOptions} from "firebase-functions";
 // this will be the maximum concurrent request count.
 setGlobalOptions({maxInstances: 10});
 
-export {authApi} from "./auth";
-export {architectApi} from "./architect-ai";
-export {processIdentityVectors} from "./process-identity-vectors";
-export {dailySmartResolveJob} from "./smartResolveJob";
-export {generatePolicyDocument} from "./policyGenerator";
-export {fetchAnalyticsData} from "./bigquery";
+// export const helloWorld = onRequest((request, response) => {
+//   logger.info("Hello logs!", {structuredData: true});
+//   response.send("Hello from Firebase!");
+// });

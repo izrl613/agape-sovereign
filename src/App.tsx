@@ -48,6 +48,7 @@ import { TermsOfService } from './components/TermsOfService';
 import { ContactPage } from './components/ContactPage';
 import { OfflinePage } from './components/OfflinePage';
 import { DesignGallery } from './components/DesignGallery';
+import { CommandCenter } from './components/CommandCenter';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading, setupComplete, setSetupComplete } = useAuth();
@@ -110,6 +111,7 @@ const AppRoutes = () => {
       <Route path="/architect" element={<ProtectedRoute><ArchitectAIApp /></ProtectedRoute>} />
       <Route path="/dashboard" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
+        <Route path="command-center" element={<CommandCenter />} />
         <Route path="email" element={<EmailModule />} />
         <Route path="social" element={<SocialModule />} />
         <Route path="device" element={<DeviceModule />} />

@@ -1,0 +1,11 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ollama-local-chip" x1="9" y1="10" x2="27" y2="26" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE" />
+      <stop offset="1" stop-color="#3F77D8" />
+    </linearGradient>
+  </defs>
+  <rect x="9" y="10" width="18" height="16" rx="4" stroke="url(#ollama-local-chip)" stroke-width="2.4" />
+  <path d="M13 10V6.5M18 10V6.5M23 10V6.5M13 29.5V26M18 29.5V26M23 29.5V26" stroke="url(#ollama-local-chip)" stroke-width="2" stroke-linecap="round" />
+  <path d="M18 13.9L19.2 16.8L22.1 18L19.2 19.2L18 22.1L16.8 19.2L13.9 18L16.8 16.8L18 13.9Z" fill="#7CB7FF" />
+</svg>

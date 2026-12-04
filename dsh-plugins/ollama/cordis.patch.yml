@@ -1,0 +1,11 @@
+# Local Ollama provider row. Values here are the shipped defaults; an override
+# in the profile's cordis.patch.yml takes precedence.
+- insert:
+    - id: ollama
+      name: '@local/dsh-ollama'
+      config:
+        baseURL: http://127.0.0.1:11434
+        maxContextWindow: 32768
+        defaultMaxTokens: 8192
+        keepAlive: 5m
+        models: []

@@ -310,6 +310,7 @@ const Sidebar = ({ onOpenReport }: { onOpenReport: () => void }) => {
     { id: "dashboard", icon: "⬡", label: "DASHBOARD", to: "/" },
     { id: "architect", icon: "◈", label: "ARCHITECT AI", to: "/architect" },
     { id: "security", icon: "🛡️", label: "SECURITY TIPS", to: "/security-tips" },
+    { id: "command", icon: "⛨", label: "COMMAND CENTER", to: "/dashboard/command-center" },
     { id: "settings", icon: "⚙", label: "SETTINGS", to: "/settings" },
     { id: "report", icon: "⊟", label: "IDENTITY AUDIT REPORT", to: "#" },
   ];

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Local Ollama",
+    "description": "Calls models served by your local Ollama instance and lists every installed Ollama model in the model picker, including models DeepSeek does not provide. Add models with ollama pull; configure the server address, context window, and custom model entries in the plugin configuration."
+  }
+}

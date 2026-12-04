@@ -1,7 +1,4 @@
 {
   "type": "module",
-  "private": true,
-  "dependencies": {
-    "@dataconnect/generated": "file:src/dataconnect-generated"
-  }
+  "private": true
 }
