@@ -130,7 +130,7 @@ export interface CountermeasureExecutionReceipt {
   artefact?: { filename: string; text: string };
 }
 
-export interface ZZTESTSnapshot {
+export interface ThreatRadarSnapshot {
   fetchedAt: string;
   feeds: FeedSourceStatus[];
   threats: ThreatIntelItem[];

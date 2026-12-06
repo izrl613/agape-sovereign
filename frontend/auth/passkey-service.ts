@@ -39,7 +39,7 @@ interface ModernPublicKeyCredentialStatic {
   signalUnknownCredential?: (opts: { rpId: string; credentialId: string }) => Promise<void>;
 }
 
-interface ModernAssertionCredential extends PublicKeyCredential {
+interface ModernAssertionCredential extends Omit<PublicKeyCredential, 'toJSON'> {
   toJSON?: () => Record<string, unknown>;
 }
 

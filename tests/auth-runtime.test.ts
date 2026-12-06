@@ -94,95 +94,107 @@ function makeColRef(prefix: string): any {
   };
 }
 
-const appMock = () => ({
-  initializeApp: vi.fn(),
-  getApps: vi.fn(() => [{ name: '[DEFAULT]' }]),
+// vi.mock factories are hoisted above module-level consts, so the factory
+// functions themselves must be created inside vi.hoisted. They only close
+// over store/tokens/usersBy* lazily (at request time), so TDZ is safe.
+const { appMock, firestoreMock, authMock, appCheckMock, errorReportingMock } = vi.hoisted(() => {
+  const appMock = () => ({
+    initializeApp: vi.fn(),
+    getApps: vi.fn(() => [{ name: '[DEFAULT]' }]),
+  });
+
+  const firestoreMock = () => ({
+    getFirestore: vi.fn(() => ({
+      collection: (name: string) => makeColRef(name),
+      collectionGroup: (sub: string) => ({
+        where(field: string, _op: string, val: any) {
+          return {
+            limit(n: number) {
+              return {
+                async get() {
+                  const docs: any[] = [];
+                  for (const [k, v] of store.entries()) {
+                    const parts = k.split('/');
+                    if (parts.length >= 4 && parts[parts.length - 2] === sub && v[field] === val) {
+                      docs.push({
+                        id: parts[parts.length - 1],
+                        exists: true,
+                        ref: makeDocRef(k),
+                        data: () => ({ ...v }),
+                      });
+                    }
+                  }
+                  return { empty: docs.length === 0, docs: docs.slice(0, n) };
+                },
+              };
+            },
+          };
+        },
+      }),
+    })),
+    FieldValue: {
+      serverTimestamp: vi.fn(() => new Date().toISOString()),
+    },
+  });
+
+  const authMock = () => ({
+    getAuth: vi.fn(() => ({
+      async verifyIdToken(token: string) {
+        const decoded = tokens.get(token);
+        if (!decoded) throw new Error('Invalid token');
+        return decoded;
+      },
+      async getUserByEmail(email: string) {
+        const u = usersByEmail.get(email.toLowerCase());
+        if (!u) {
+          const err: any = new Error('User not found');
+          err.code = 'auth/user-not-found';
+          throw err;
+        }
+        return u;
+      },
+      async createUser({ email }: { email: string }) {
+        const uid = `uid-${Math.random().toString(36).slice(2, 10)}`;
+        const u = { uid, email: email.toLowerCase(), customClaims: {} };
+        usersByEmail.set(u.email, u);
+        usersByUid.set(uid, u);
+        return u;
+      },
+      async getUser(uid: string) {
+        return usersByUid.get(uid) || { uid, email: '', customClaims: {} };
+      },
+      async createCustomToken(uid: string, claims: Record<string, any>) {
+        customTokensCreated.push({ uid, claims });
+        return `custom-token::${uid}::${JSON.stringify(claims)}`;
+      },
+    })),
+  });
+
+  const appCheckMock = () => ({
+    getAppCheck: vi.fn(() => ({ verifyToken: vi.fn() })),
+  });
+
+  const errorReportingMock = () => ({
+    ErrorReporting: vi.fn().mockImplementation(function (this: any) {
+      this.report = vi.fn();
+    }),
+  });
+
+  return { appMock, firestoreMock, authMock, appCheckMock, errorReportingMock };
 });
+
 vi.mock('firebase-admin/app', appMock);
 vi.mock('../functions/node_modules/firebase-admin/lib/app/index.js', appMock);
-
-const firestoreMock = () => ({
-  getFirestore: vi.fn(() => ({
-    collection: (name: string) => makeColRef(name),
-    collectionGroup: (sub: string) => ({
-      where(field: string, _op: string, val: any) {
-        return {
-          limit(n: number) {
-            return {
-              async get() {
-                const docs: any[] = [];
-                for (const [k, v] of store.entries()) {
-                  const parts = k.split('/');
-                  if (parts.length >= 4 && parts[parts.length - 2] === sub && v[field] === val) {
-                    docs.push({
-                      id: parts[parts.length - 1],
-                      exists: true,
-                      ref: makeDocRef(k),
-                      data: () => ({ ...v }),
-                    });
-                  }
-                }
-                return { empty: docs.length === 0, docs: docs.slice(0, n) };
-              },
-            };
-          },
-        };
-      },
-    }),
-  })),
-  FieldValue: {
-    serverTimestamp: vi.fn(() => new Date().toISOString()),
-  },
-});
+vi.mock('../functions/node_modules/firebase-admin/lib/esm/app/index.js', appMock);
 vi.mock('firebase-admin/firestore', firestoreMock);
 vi.mock('../functions/node_modules/firebase-admin/lib/firestore/index.js', firestoreMock);
-
-const authMock = () => ({
-  getAuth: vi.fn(() => ({
-    async verifyIdToken(token: string) {
-      const decoded = tokens.get(token);
-      if (!decoded) throw new Error('Invalid token');
-      return decoded;
-    },
-    async getUserByEmail(email: string) {
-      const u = usersByEmail.get(email.toLowerCase());
-      if (!u) {
-        const err: any = new Error('User not found');
-        err.code = 'auth/user-not-found';
-        throw err;
-      }
-      return u;
-    },
-    async createUser({ email }: { email: string }) {
-      const uid = `uid-${Math.random().toString(36).slice(2, 10)}`;
-      const u = { uid, email: email.toLowerCase(), customClaims: {} };
-      usersByEmail.set(u.email, u);
-      usersByUid.set(uid, u);
-      return u;
-    },
-    async getUser(uid: string) {
-      return usersByUid.get(uid) || { uid, email: '', customClaims: {} };
-    },
-    async createCustomToken(uid: string, claims: Record<string, any>) {
-      customTokensCreated.push({ uid, claims });
-      return `custom-token::${uid}::${JSON.stringify(claims)}`;
-    },
-  })),
-});
+vi.mock('../functions/node_modules/firebase-admin/lib/esm/firestore/index.js', firestoreMock);
 vi.mock('firebase-admin/auth', authMock);
 vi.mock('../functions/node_modules/firebase-admin/lib/auth/index.js', authMock);
-
-const appCheckMock = () => ({
-  getAppCheck: vi.fn(() => ({ verifyToken: vi.fn() })),
-});
+vi.mock('../functions/node_modules/firebase-admin/lib/esm/auth/index.js', authMock);
 vi.mock('firebase-admin/app-check', appCheckMock);
 vi.mock('../functions/node_modules/firebase-admin/lib/app-check/index.js', appCheckMock);
-
-const errorReportingMock = () => ({
-  ErrorReporting: vi.fn().mockImplementation(function (this: any) {
-    this.report = vi.fn();
-  }),
-});
+vi.mock('../functions/node_modules/firebase-admin/lib/esm/app-check/index.js', appCheckMock);
 vi.mock('@google-cloud/error-reporting', errorReportingMock);
 vi.mock('../functions/node_modules/@google-cloud/error-reporting/build/src/index.js', errorReportingMock);
 

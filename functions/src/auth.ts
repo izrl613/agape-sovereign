@@ -215,10 +215,17 @@ authApp.use(helmet({
   xssFilter: true,
 }));
 
-// Rate limiting for authentication endpoints
+// Rate limiting for authentication endpoints.
+// Skipped under the test runner (vitest sets VITEST=true / NODE_ENV=test) so
+// the runtime suite can exercise every route without tripping the windows;
+// production and emulator traffic are still limited.
+const skipRateLimitInTests = () =>
+  process.env.VITEST === "true" || process.env.NODE_ENV === "test";
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 5, // 5 attempts per window
+  skip: skipRateLimitInTests,
   message: {error: "Too many authentication attempts, please try again later"},
   standardHeaders: true,
   legacyHeaders: false,
@@ -227,6 +234,7 @@ const authLimiter = rateLimit({
 const strictLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 10, // 10 attempts per hour
+  skip: skipRateLimitInTests,
   message: {error: "Rate limit exceeded, please try again later"},
   standardHeaders: true,
   legacyHeaders: false,
