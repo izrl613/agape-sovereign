@@ -37,9 +37,21 @@ generate:
       react: true
       angular: false
       clientCache: {}
+    - outputDir: ../../architect-mcp-server/src/dataconnect-generated
+      package: "@dataconnect/generated"
+      packageJsonDir: ../../architect-mcp-server
+      react: false
+      angular: false
+      clientCache: {}
     - outputDir: ../../functions/budget-enforcement/src/dataconnect-generated
       package: "@dataconnect/generated"
       packageJsonDir: ../../functions/budget-enforcement
+      react: false
+      angular: false
+      clientCache: {}
+    - outputDir: ../../dsh-plugins/ollama/src/dataconnect-generated
+      package: "@dataconnect/generated"
+      packageJsonDir: ../../dsh-plugins/ollama
       react: false
       angular: false
       clientCache: {}

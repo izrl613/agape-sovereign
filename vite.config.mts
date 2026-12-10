@@ -1,19 +1,23 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 // Optional Tailwind CSS Vite plugin – load if installed
 let tailwindcss: any = null;
 try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   tailwindcss = require('@tailwindcss/vite');
 } catch {
   // Plugin not installed; continue without Tailwind Vite integration
 }
 
-import react from '@vitejs/plugin-react';
-import path from 'path';
-import {defineConfig} from 'vite';
 export default defineConfig(() => {
   let dyadPlugin: any = { name: 'dyad-noop' };
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const tagger = require('@dyad-sh/react-vite-component-tagger');
     if (typeof tagger === 'function') dyadPlugin = tagger();
     else if (typeof tagger.default === 'function') dyadPlugin = tagger.default();
@@ -22,7 +26,7 @@ export default defineConfig(() => {
   }
 
   return {
-    plugins: [dyadPlugin, react(), tailwindcss()],
+    plugins: [dyadPlugin, react(), ...(tailwindcss ? [tailwindcss()] : [])],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
