@@ -1,6 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getPerformance } from 'firebase/performance';
+import { getAnalytics, isSupported as isAnalyticsSupported, logEvent } from 'firebase/analytics';
 
 const firebaseConfig = {
   apiKey: "mock-api-key",
@@ -14,6 +16,19 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const perf = typeof window !== 'undefined' ? getPerformance(app) : null;
+
+export const analyticsPromise =
+  typeof window !== 'undefined'
+    ? isAnalyticsSupported().then((supported) => (supported ? getAnalytics(app) : null))
+    : Promise.resolve(null);
+
+export const logWebException = async (description: string, fatal = false) => {
+  const analytics = await analyticsPromise;
+  if (analytics) {
+    logEvent(analytics, 'exception', { description, fatal });
+  }
+};
 export const loginWithGoogle = async () => {
   console.log('Google login triggered');
   return { success: true };
