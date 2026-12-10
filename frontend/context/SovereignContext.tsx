@@ -28,6 +28,7 @@ import {
 } from '../services/sha256Vault';
 import { ModuleReceipt } from '../services/moduleAgents';
 import { verifyReceiptAttestation } from '../services/receiptIntegrity';
+import { executePanicLockdown } from '../services/securityOperationsService';
 
 export type LoginMethod = 'PASSKEY' | 'GOOGLE' | 'ANON';
 
@@ -74,6 +75,7 @@ interface SovereignContextType {
   /** Attach Google (dual protection + Drive) to the current session. */
   attachGoogle: () => Promise<string | null>;
   addReceipt: (receipt: ModuleReceipt, entryValues: Record<string, string>) => Promise<ModuleReceipt>;
+  engagePanicLockdown: () => Promise<{ receipt: string; firestorePersisted: boolean; steps: string[] }>;
   clearSession: () => Promise<void>;
 }
 
@@ -120,6 +122,8 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Mirrored in state so consumers re-render once the enclave unlocks.
   const [dek, setDek] = useState<CryptoKey | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [airGapped, setAirGapped] = useState(false);
+  const [lockdownReceipt, setLockdownReceipt] = useState<{ receipt: string; firestorePersisted: boolean; steps: string[] } | null>(null);
 
   const getOrInitializeEnclave = useCallback(async (uid: string, _email: string, recoveryCodeInput?: string): Promise<{ isNewEnclave: boolean; recoveredFromCode: boolean }> => {
     const docRef = doc(db, 'users', uid, 'enclave', 'keys');
@@ -674,6 +678,23 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
     try { await fbSignOut(auth); } catch { /* passkey sessions have no Firebase user */ }
   }, []);
 
+  const engagePanicLockdown = useCallback(async () => {
+    if (!user) throw new Error('No active enclave session.');
+    const result = await executePanicLockdown({ uid: user.id, accessToken: googleAccessToken });
+    setLockdownReceipt(result);
+    setGoogleAccessToken(null);
+    setSessionEntries({});
+    setReceipts([]);
+    setUserState(null);
+    setSovereignId(null);
+    dekRef.current = null;
+    setDek(null);
+    setRecoveryCode(null);
+    methodRef.current = 'GOOGLE';
+    setAirGapped(true);
+    return result;
+  }, [googleAccessToken, user]);
+
   return (
     <SovereignContext.Provider
       value={{
@@ -704,6 +725,7 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
         loginGuest,
         attachGoogle,
         addReceipt,
+        engagePanicLockdown,
         clearSession,
       }}
     >

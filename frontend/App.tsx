@@ -10,6 +10,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { RecoveryCodeModal } from './components/RecoveryCodeModal';
 import { LegalPage } from './components/LegalPage';
 import { MODULE_CONFIGS } from './module-config';
+import { AirGappedLockScreen } from './components/PanicLockdown';
 
 const ArenaAlphaRoot = lazy(() => import('./alpha/ArenaAlphaRoot'));
 const ModuleInterface = lazy(() => import('./components/ModuleInterface').then((m) => ({ default: m.ModuleInterface })));
@@ -21,8 +22,10 @@ const AccountExplorerView = lazy(() => import('./components/AccountExplorerView'
 const LiveOpsView = lazy(() => import('./components/LiveOpsView').then((m) => ({ default: m.LiveOpsView })));
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 const ProfilePanel = lazy(() => import('./components/ProfilePanel').then((m) => ({ default: m.ProfilePanel })));
+const ThreatRadarView = lazy(() => import('./components/ThreatRadarView').then((m) => ({ default: m.ThreatRadarView })));
+const PolicySchedulerPanel = lazy(() => import('./components/PolicySchedulerPanel').then((m) => ({ default: m.PolicySchedulerPanel })));
 
-export type AppView = 'HOME' | 'LOGIN' | 'DASHBOARD' | 'LIVE_OPS' | 'MODULE' | 'ARCHITECT' | 'DIGNITY' | 'PIPELINE' | 'REPORT' | 'ACCOUNTS' | 'ALPHA' | 'TERMS' | 'PRIVACY' | 'CONTACT';
+export type AppView = 'HOME' | 'LOGIN' | 'DASHBOARD' | 'LIVE_OPS' | 'THREAT_RADAR' | 'POLICY' | 'MODULE' | 'ARCHITECT' | 'DIGNITY' | 'PIPELINE' | 'REPORT' | 'ACCOUNTS' | 'ALPHA' | 'TERMS' | 'PRIVACY' | 'CONTACT';
 
 function pathFor(view: AppView, moduleId: string | null): string {
   if (view === 'HOME') return '/';
@@ -33,6 +36,8 @@ function pathFor(view: AppView, moduleId: string | null): string {
   if (view === 'CONTACT') return '/contact';
   if (view === 'MODULE' && moduleId) return `/dashboard/${moduleId}`;
   if (view === 'LIVE_OPS') return '/dashboard/live-ops';
+  if (view === 'THREAT_RADAR') return '/dashboard/threat-radar';
+  if (view === 'POLICY') return '/dashboard/policy';
   if (view === 'ARCHITECT') return '/dashboard/architect';
   if (view === 'DIGNITY') return '/dashboard/dignity';
   if (view === 'PIPELINE') return '/dashboard/pipeline';
@@ -51,6 +56,8 @@ function viewFromPath(): { view: AppView; moduleId: string | null } {
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'dashboard') {
     if (parts[1] === 'live-ops') return { view: 'LIVE_OPS', moduleId: null };
+    if (parts[1] === 'threat-radar') return { view: 'THREAT_RADAR', moduleId: null };
+    if (parts[1] === 'policy') return { view: 'POLICY', moduleId: null };
     if (parts[1] === 'architect') return { view: 'ARCHITECT', moduleId: null };
     if (parts[1] === 'dignity') return { view: 'DIGNITY', moduleId: null };
     if (parts[1] === 'pipeline') return { view: 'PIPELINE', moduleId: null };
@@ -63,7 +70,7 @@ function viewFromPath(): { view: AppView; moduleId: string | null } {
 }
 
 const AppContent: React.FC = () => {
-  const { user, authReady, sovereignId, receipts, collectedVectors, clearSession } = useSovereign();
+  const { user, authReady, airGapped, lockdownReceipt, sovereignId, receipts, collectedVectors, clearSession } = useSovereign();
   const initial = viewFromPath();
   const [view, setView] = useState<AppView>(initial.view);
   const [activeModule, setActiveModule] = useState<string | null>(initial.moduleId);
@@ -89,13 +96,14 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     if (!authReady) return;
-    if (user && window.location.pathname === '/login') {
-      navigate('DASHBOARD');
-    }
     if (!user && window.location.pathname.startsWith('/dashboard')) {
       navigate('LOGIN');
     }
   }, [user, authReady]);
+
+  if (airGapped) {
+    return <AirGappedLockScreen receipt={lockdownReceipt} />;
+  }
 
   // Legal / compliance pages (/terms, /privacy, /contact) — work signed in or out
   if (view === 'TERMS' || view === 'PRIVACY' || view === 'CONTACT') {
@@ -198,6 +206,8 @@ const AppContent: React.FC = () => {
               <PipelineView onOpenReport={() => navigate('REPORT')} />
             )}
             {view === 'LIVE_OPS' && <LiveOpsView />}
+            {view === 'THREAT_RADAR' && <ThreatRadarView />}
+            {view === 'POLICY' && <PolicySchedulerPanel />}
             {view === 'REPORT' && <ReportView />}
             {view === 'ACCOUNTS' && <AccountExplorerView />}
           </Suspense>

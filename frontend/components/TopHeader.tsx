@@ -3,6 +3,7 @@ import { LogOut, Server, User, Sparkles } from 'lucide-react';
 import { NEON, GRADIENT_BORDER } from '../theme';
 import { SovereignUser } from '../context/SovereignContext';
 import { Sha256Badge } from './Sha256Badge';
+import { PanicLockdownButton } from './PanicLockdown';
 
 interface Props {
   user: SovereignUser;
@@ -84,6 +85,7 @@ export const TopHeader: React.FC<Props> = ({
           <Server size={12} /> ADMIN
         </button>
       )}
+      <PanicLockdownButton />
       <button
         type="button" onClick={onOpenProfile} aria-label="Open Sovereign Profile"
         style={{

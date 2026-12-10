@@ -15,6 +15,8 @@ export const LeftNav: React.FC<Props> = ({ activeView, activeModule, collectedVe
   const sections: { id: AppView; icon: string; label: string }[] = [
     { id: 'DASHBOARD', icon: '⬡', label: 'DASHBOARD' },
     { id: 'LIVE_OPS', icon: '◉', label: 'LIVE OPS' },
+    { id: 'THREAT_RADAR', icon: '⌁', label: 'THREAT RADAR' },
+    { id: 'POLICY', icon: '⟳', label: 'POLICY SCHEDULER' },
     { id: 'ARCHITECT', icon: '◈', label: 'ARCHITECT AI' },
     { id: 'DIGNITY', icon: '⚖', label: 'HDI RECTIFICATION' },
     { id: 'PIPELINE', icon: '⚙', label: '9-AGENT PIPELINE' },

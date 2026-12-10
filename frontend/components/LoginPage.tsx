@@ -4,6 +4,7 @@ import { useSovereign } from '../context/SovereignContext';
 import { GOOGLE_CANCELLED } from '../firebase';
 
 type AuthMethod = 'PASSKEY' | 'PASSKEY_REGISTER' | 'GOOGLE' | 'ANON';
+type GatewayStage = 'FEDERATION' | 'BIOMETRIC' | 'MASTER';
 
 interface LoginPageProps {
   onSuccess?: () => void;
@@ -57,13 +58,14 @@ const LOADING_STEPS = [
 ];
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome }) => {
-  const { loginWithPasskey, registerPasskey, loginWithGoogle, loginGuest } = useSovereign();
+  const { loginWithPasskey, registerPasskey, loginWithGoogle, loginGuest, dek } = useSovereign();
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
   const [authError, setAuthError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [showEmailInput, setShowEmailInput] = useState(false);
   const [isIncognito, setIsIncognito] = useState(false);
+  const [gatewayStage, setGatewayStage] = useState<GatewayStage>('FEDERATION');
 
   useEffect(() => {
     // Detect incognito / private window gracefully
@@ -96,11 +98,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome 
     try {
       // Real ceremonies only — every failure below is a real failure,
       // surfaced honestly. No invented sessions.
-      if (method === 'PASSKEY') await loginWithPasskey(email);
-      else if (method === 'PASSKEY_REGISTER') await registerPasskey(email);
-      else if (method === 'GOOGLE') await loginWithGoogle();
-      else await loginGuest();
-      if (onSuccess) onSuccess();
+      if (method === 'PASSKEY') {
+        await loginWithPasskey(email);
+        setGatewayStage('MASTER');
+        setLoading(false);
+        return;
+      }
+      if (method === 'PASSKEY_REGISTER') {
+        await registerPasskey(email);
+        setGatewayStage('MASTER');
+        setLoading(false);
+        return;
+      }
+      if (method === 'GOOGLE') {
+        await loginWithGoogle();
+        setGatewayStage('BIOMETRIC');
+        setLoading(false);
+        return;
+      }
+      await loginGuest();
+      setGatewayStage('MASTER');
+      setLoading(false);
     } catch (err: any) {
       setLoading(false);
       const msg = err instanceof Error ? err.message : String(err);
@@ -114,6 +132,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome 
         setAuthError(msg || 'Authentication failed. Please retry.');
       }
     }
+  };
+
+  const enterEnclave = () => {
+    if (!dek) {
+      setAuthError('Master key derivation has not completed. The enclave remains sealed.');
+      return;
+    }
+    if (onSuccess) onSuccess();
   };
 
   const handleBack = (e: React.MouseEvent) => {
@@ -183,98 +209,39 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome 
               <div className="loading-subtext">Secured with AES-256-GCM · Zero-knowledge session</div>
             </div>
           ) : (
-            <div className="auth-methods-group">
-              <div className="auth-prompt-title">Digital Identity Federated Footprint</div>
-              <p className="auth-prompt-desc">
-                Authenticate to begin your <span style={{ color: C.magenta, fontWeight: 700 }}>DIFF</span> analysis. Your sovereignty begins here.
-              </p>
-
-              {/* Passkey Optional Email */}
-              {showEmailInput && (
-                <div className="email-input-wrap">
-                  <input
-                    type="email"
-                    placeholder="Enter email to locate passkey..."
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="passkey-email-input"
-                    autoFocus
-                  />
-                </div>
-              )}
-
-              {/* Option 1: Passkey / WebAuthn */}
-              <button
-                type="button"
-                className="auth-row-btn passkey-btn"
-                onClick={() => handleAuth('PASSKEY')}
-                id="btn-login-passkey"
-              >
-                <div className="btn-icon-box passkey-icon-box">
-                  <Fingerprint size={22} color={C.blue} />
-                </div>
-                <div className="btn-text-content">
-                  <div className="btn-title">Passkey / WebAuthn</div>
-                  <div className="btn-subtitle">Method 1 · Device-bound · Touch ID / Face ID / Windows Hello / YubiKey</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="auth-row-btn passkey-btn"
-                onClick={() => { if (!showEmailInput) { setShowEmailInput(true); setAuthError('Enter your email above, then tap Create Passkey again so the new passkey is bound to it.'); } else { void handleAuth('PASSKEY_REGISTER'); } }}
-                id="btn-register-passkey"
-              >
-                <div className="btn-icon-box passkey-icon-box">
-                  <KeyRound size={20} color={C.green} />
-                </div>
-                <div className="btn-text-content">
-                  <div className="btn-title">New here? Create a Passkey</div>
-                  <div className="btn-subtitle">Binds a real FIDO2 credential to your email on this device</div>
-                </div>
-              </button>
-
-              <div className="passkey-toggle-link-row">
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => setShowEmailInput(!showEmailInput)}
-                >
-                  {showEmailInput ? 'Hide email field' : 'Use an email-bound passkey →'}
-                </button>
+            <div className="auth-methods-group tri-fold-gateway">
+              <div className="gateway-stage-dots" aria-label={`Gateway stage ${gatewayStage}`}>
+                {(['FEDERATION', 'BIOMETRIC', 'MASTER'] as GatewayStage[]).map((stage, index) => <span key={stage} className={gatewayStage === stage ? 'gateway-dot active' : 'gateway-dot'}>{index + 1} · {stage}</span>)}
               </div>
-
-              {/* Option 2: Continue with Google */}
-              <button
-                type="button"
-                className="auth-row-btn google-btn"
-                onClick={() => handleAuth('GOOGLE')}
-                id="btn-login-google"
-              >
-                <div className="btn-icon-box google-icon-box">
+              <div className="gateway-fold-grid">
+                <section className={gatewayStage === 'FEDERATION' ? 'gateway-panel active' : 'gateway-panel'}>
+                  <div className="panel-kicker">01 · FEDERATED OAUTH</div>
                   <GoogleLogo />
-                </div>
-                <div className="btn-text-content">
-                  <div className="btn-title">Sign in with Google</div>
-                  <div className="btn-subtitle">Method 2 · Federated dual protection · Save your 26-month audit PDF to your Google Drive</div>
-                </div>
-              </button>
-
-              {/* Option 3: Guest / Anonymous Bypass */}
-              <button
-                type="button"
-                className="auth-row-btn anon-btn"
-                onClick={() => handleAuth('ANON')}
-                id="btn-login-anon"
-              >
-                <div className="btn-icon-box anon-icon-box">
-                  <KeyRound size={20} color={C.green} />
-                </div>
-                <div className="btn-text-content">
-                  <div className="btn-title">Guest / Anonymous Bypass</div>
-                  <div className="btn-subtitle">Real anonymous session · No Drive save · Attach Google later to keep your receipts</div>
-                </div>
-              </button>
+                  <div className="panel-title">Establish identity federation</div>
+                  <div className="panel-copy">Google OAuth is used only to establish the account session and optional Drive link.</div>
+                  <button type="button" className="auth-row-btn google-btn" onClick={() => void handleAuth('GOOGLE')} id="btn-login-google"><div className="btn-icon-box google-icon-box"><GoogleLogo /></div><div className="btn-text-content"><div className="btn-title">Continue with Google</div><div className="btn-subtitle">Federated OAuth 2.0 · least-privilege Drive scope</div></div></button>
+                  <button type="button" className="link-btn" onClick={() => setGatewayStage('BIOMETRIC')}>Already federated? Continue →</button>
+                </section>
+                <section className={gatewayStage === 'BIOMETRIC' ? 'gateway-panel active' : 'gateway-panel'}>
+                  <div className="panel-kicker">02 · BIOMETRIC ASSERTION</div>
+                  <Fingerprint size={28} color={C.blue} />
+                  <div className="panel-title">Unlock with your passkey</div>
+                  <div className="panel-copy">A fresh WebAuthn assertion confirms a device-bound biometric or hardware key before the enclave opens.</div>
+                  {showEmailInput && <input type="email" placeholder="Email bound to passkey" value={email} onChange={(e) => setEmail(e.target.value)} className="passkey-email-input" autoFocus />}
+                  <button type="button" className="auth-row-btn passkey-btn" onClick={() => void handleAuth('PASSKEY')} id="btn-login-passkey"><div className="btn-icon-box passkey-icon-box"><Fingerprint size={22} color={C.blue} /></div><div className="btn-text-content"><div className="btn-title">Verify biometric passkey</div><div className="btn-subtitle">Touch ID · Face ID · Windows Hello · YubiKey</div></div></button>
+                  <button type="button" className="link-btn" onClick={() => { setShowEmailInput(true); setAuthError(null); }}>Use an email-bound passkey</button>
+                  <button type="button" className="link-btn" onClick={() => void handleAuth('PASSKEY_REGISTER')}>Create a new passkey</button>
+                </section>
+                <section className={gatewayStage === 'MASTER' ? 'gateway-panel active' : 'gateway-panel'}>
+                  <div className="panel-kicker">03 · MASTER KEY DERIVATION</div>
+                  <KeyRound size={28} color={C.orange} />
+                  <div className="panel-title">Derive the enclave key</div>
+                  <div className="panel-copy">The client derives or unwraps the AES-256-GCM data encryption key. The naked key is never sent to Firebase.</div>
+                  <div className={dek ? 'master-key-status ready' : 'master-key-status'}>{dek ? 'DEK READY · ZERO-KNOWLEDGE BOUNDARY VERIFIED' : 'WAITING FOR VERIFIED ASSERTION'}</div>
+                  <button type="button" className="auth-row-btn passkey-btn" onClick={enterEnclave} disabled={!dek}><div className="btn-icon-box passkey-icon-box"><Shield size={19} color={dek ? C.green : C.muted} /></div><div className="btn-text-content"><div className="btn-title">Enter the enclave</div><div className="btn-subtitle">Open the DIFF command center</div></div></button>
+                </section>
+              </div>
+              <div className="gateway-secondary-actions"><button type="button" className="auth-row-btn anon-btn" onClick={() => void handleAuth('ANON')} id="btn-login-anon"><div className="btn-icon-box anon-icon-box"><KeyRound size={20} color={C.green} /></div><div className="btn-text-content"><div className="btn-title">Guest / Anonymous session</div><div className="btn-subtitle">Limited session · no Drive save</div></div></button></div>
             </div>
           )}
 
@@ -304,6 +271,29 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome 
 
       {/* Embedded Component Styles */}
       <style>{`
+        .tri-fold-gateway { width: 100%; }
+        .gateway-stage-dots { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 16px 0 14px; }
+        .gateway-dot { color: rgba(180,190,220,0.42); border: 1px solid rgba(0,212,255,0.14); border-radius: 999px; padding: 5px 8px; font-family: 'Share Tech Mono', monospace; font-size: 9px; letter-spacing: 0.08em; }
+        .gateway-dot.active { color: #00D4FF; border-color: rgba(0,212,255,0.7); box-shadow: 0 0 10px rgba(0,212,255,0.18); }
+        .gateway-fold-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; perspective: 900px; }
+        .gateway-panel { min-height: 248px; padding: 14px; border: 1px solid rgba(0,212,255,0.12); border-radius: 11px; background: rgba(11,16,32,0.72); transform: rotateY(-8deg) scale(0.96); opacity: 0.42; transition: transform 420ms ease, opacity 420ms ease, border-color 420ms ease, box-shadow 420ms ease; transform-origin: center right; }
+        .gateway-panel:nth-child(2) { transform-origin: center; }
+        .gateway-panel:nth-child(3) { transform-origin: center left; }
+        .gateway-panel.active { transform: rotateY(0deg) scale(1); opacity: 1; border-color: rgba(0,212,255,0.5); box-shadow: 0 0 18px rgba(0,212,255,0.12); }
+        .panel-kicker { color: #FF7A18; font-family: 'Share Tech Mono', monospace; font-size: 9px; letter-spacing: 0.13em; margin-bottom: 12px; }
+        .panel-title { color: #F8FAFC; font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 800; line-height: 1.3; margin: 12px 0 7px; }
+        .panel-copy { color: rgba(180,190,220,0.7); font-size: 11px; line-height: 1.45; min-height: 50px; margin-bottom: 10px; }
+        .gateway-panel .auth-row-btn { min-height: 58px; padding: 9px; }
+        .gateway-panel .btn-title { font-size: 11px; }
+        .gateway-panel .btn-subtitle { font-size: 9px; }
+        .gateway-panel .btn-icon-box { width: 31px; height: 31px; }
+        .gateway-panel .link-btn { display: block; margin: 8px 0 0; }
+        .master-key-status { margin: 12px 0; padding: 8px; border: 1px dashed rgba(255,122,24,0.38); border-radius: 8px; color: #FF7A18; font-family: 'Share Tech Mono', monospace; font-size: 9px; line-height: 1.4; }
+        .master-key-status.ready { border-color: rgba(0,255,135,0.5); color: #00FF87; }
+        .gateway-secondary-actions { margin-top: 10px; }
+        .gateway-secondary-actions .auth-row-btn { min-height: 54px; }
+        @media (max-width: 780px) { .gateway-fold-grid { grid-template-columns: 1fr; } .gateway-panel { display: none; transform: none; } .gateway-panel.active { display: block; } }
+
         .login-container {
           min-height: 100vh;
           width: 100%;

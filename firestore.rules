@@ -166,6 +166,44 @@ service cloud.firestore {
       match /passkeyCredentials/{credentialId} {
         allow read, write: if false;
       }
+
+      // Metadata-only operational records. These subcollections never carry
+      // raw identity values, OAuth tokens, plaintext files, or feed dumps.
+      match /securityAudit/{receiptId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          request.resource.data.keys().hasOnly(['action', 'issuedAt', 'receipt', 'metadata']) &&
+          request.resource.data.receipt == receiptId &&
+          request.resource.data.metadata is map &&
+          validStringLength('action', 1, 80) &&
+          validStringLength('issuedAt', 1, 64);
+        allow update, delete: if false;
+      }
+
+      match /policyRules/{ruleId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          request.resource.data.keys().hasOnly(['id', 'name', 'trigger', 'threshold', 'action', 'enabled', 'createdAt', 'updatedAt']) &&
+          request.resource.data.id == ruleId &&
+          request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80 &&
+          request.resource.data.trigger in ['LEAK_COUNT', 'SENSITIVE_FILE'] &&
+          request.resource.data.action in ['NUKE', 'KNOX'] &&
+          request.resource.data.threshold is int && request.resource.data.threshold >= 1 && request.resource.data.threshold <= 99 &&
+          request.resource.data.enabled is bool;
+        allow delete: if false;
+      }
+
+      match /dsarRequests/{requestId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          request.resource.data.keys().hasOnly(['id', 'broker', 'jurisdiction', 'dispatchedAt', 'deadlineAt', 'status', 'dispatchReceipt', 'responseReceipt', 'escalationReceipt', 'escalatedAt']) &&
+          request.resource.data.id == requestId &&
+          request.resource.data.broker is string && request.resource.data.broker.size() >= 1 && request.resource.data.broker.size() <= 120 &&
+          request.resource.data.jurisdiction is string && request.resource.data.jurisdiction.size() >= 1 && request.resource.data.jurisdiction.size() <= 80 &&
+          request.resource.data.status in ['DISPATCHED', 'RESPONDED', 'ESCALATED'] &&
+          request.resource.data.dispatchReceipt is string && request.resource.data.dispatchReceipt.size() == 64;
+        allow delete: if false;
+      }
     }
 
     // WebAuthn challenges: server-only via Admin SDK.

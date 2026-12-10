@@ -9,8 +9,9 @@ import {
   isFrontendDailyScheduleDue,
   runFrontendSmartResolveScan,
 } from '../services/smartResolveService';
-import { Sparkles, X, Scale, Cpu } from 'lucide-react';
+import { Sparkles, X, Scale, Cpu, FileSignature } from 'lucide-react';
 import { SovereignScoreRing } from './ui';
+import { DsarTrackerModal } from './DsarTrackerModal';
 
 interface Props {
   receipts: ModuleReceipt[];
@@ -42,6 +43,7 @@ export const DashboardView: React.FC<Props> = ({
   onOpenAlpha,
 }) => {
   const [smartResolveSummary, setSmartResolveSummary] = useState<FrontendSmartResolveSummary | null>(null);
+  const [showDsarTracker, setShowDsarTracker] = useState(false);
 
   useEffect(() => {
     if (!sovereignId || receipts.length === 0) return;
@@ -114,6 +116,17 @@ export const DashboardView: React.FC<Props> = ({
                 <Cpu size={13} /> 9-AGENT PIPELINE
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowDsarTracker(true)}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 9,
+                border: `1px solid ${NEON.green}66`, background: 'rgba(0,255,135,0.08)', color: NEON.green,
+                fontFamily: "'Orbitron', monospace", fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer',
+              }}
+            >
+              <FileSignature size={13} /> DSAR / ART. 17
+            </button>
             {onOpenAlpha && (
               <button
                 type="button"
@@ -260,6 +273,7 @@ export const DashboardView: React.FC<Props> = ({
           );
         })}
       </div>
+      <DsarTrackerModal open={showDsarTracker} onClose={() => setShowDsarTracker(false)} />
     </div>
   );
 };
