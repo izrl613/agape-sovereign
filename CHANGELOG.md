@@ -305,5 +305,24 @@
 
 ---
 
+## [2026-12-10] Regression Recovery — Auth & Firestore Isolation
+
+### Fixed
+- **Firestore rules restored** (`firestore.rules`): the blanket `allow read, write: if request.auth != null` introduced in `66764a11a` was replaced with the full least-privilege ruleset (owner-only receipts/enclave, server-only challenges/credentials, explicit default-deny). This closes cross-user read/write, including via anonymous auth.
+- **Cloud Functions exports restored** (`functions/src/index.ts`): `authApi` and `architectApi` are re-exported again after the refactor removed them.
+- **Auth runtime dependencies restored** (`functions/package.json`): re-added `@simplewebauthn/server`, `cookie-parser`, `cors`, `csrf-csrf`, `express-rate-limit`, `@google-cloud/error-reporting`, `@google-cloud/bigquery`, and `jspdf`; `functions` builds from clean install.
+- **Config/lint cleanup**: ESLint ignore patterns and rule relaxations, `NodeNext` module resolution, Express 5 typings, and import cleanups retained.
+
+### Verified
+- `npm run lint` — PASS
+- `npm run typecheck` — PASS
+- `npm test` — 4 files / 22 tests PASS
+- `npm --prefix functions run build` — PASS
+
+### Review
+- Added `docs/security/INTEGRITY-REVIEW-2026-12-10.md` (read-only integrity review) with SHA-256 checksum.
+
+---
+
 _This CHANGELOG is auto-maintained. Updates are committed as part of the daily autonomous compliance workflow._
 _Last updated: 2026-12-10_

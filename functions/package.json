@@ -18,12 +18,24 @@
   "dependencies": {
     "@genkit-ai/firebase": "^1.45.0",
     "@genkit-ai/google-genai": "^1.45.0",
+    "@google-cloud/bigquery": "^7.9.4",
+    "@google-cloud/error-reporting": "^3.0.6",
+    "@simplewebauthn/server": "^13.3.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "csrf-csrf": "^3.2.2",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
     "firebase-admin": "^13.6.0",
     "firebase-functions": "^7.0.0",
-    "genkit": "^1.45.0"
+    "genkit": "^1.45.0",
+    "helmet": "^9.0.0",
+    "jspdf": "^4.2.1"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
     "eslint": "^8.57.0",

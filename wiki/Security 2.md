@@ -13,6 +13,10 @@
 6. **Local-First AI & In-Memory PDF Compilation**: Offline inference via Ollama/LMStudio; client-side RAM compilation using `jsPDF` preventing any outbound transmission of unencrypted PII.
 7. **Rate-Limiter & Free-Tier Guard (`frontend/services/quotaGuard.ts`)**: Hard-capped 15 RPM protection ensuring $0.00 cloud operational cost.
 
+### Firestore Isolation Restored (2026-12-10)
+
+A refactor briefly reduced `firestore.rules` to `allow read, write: if request.auth != null`, which — combined with anonymous auth — exposed every collection to any visitor. The full least-privilege ruleset was restored: owner-only reads/writes for `users/{uid}` receipts and `enclave`, server-only `passkey_challenges` and `passkeyCredentials`, and an explicit default-deny catch-all. See `docs/security/INTEGRITY-REVIEW-2026-12-10.md`.
+
 > **Residual gap:** passkey wraps are device-held, not yet WebAuthn-PRF-bound, and production should set a stable `PASSKEY_COOKIE_SIGNING_KEY` in Secret Manager. See `docs/SOVEREIGN_AUTOMATION.md`.
 
 ---

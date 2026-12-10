@@ -15,6 +15,7 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-10 | `fix` | Regression recovery: restore least-privilege Firestore rules (blanket authenticated read/write removed), re-export `authApi`/`architectApi`, restore auth/WebAuthn/CSRF runtime dependencies, add integrity review. Lint, typecheck, 22 tests, functions build pass |
 | 2026-12-10 | `fix` | Production-readiness hardening: restore `authApi`/`architectApi` exports, declare missing function dependencies, close unsigned-cookie and passkey-takeover paths, top-level admin claims, remove hard-coded admin emails, per-device passkey DEK wrap, repair Threat Radar + typecheck. Lint, typecheck, 22 tests, and both builds pass |
 | 2026-11-09 | `fix` | Add tsconfigRootDir and ESLint configuration across functions |
 | 2026-11-05 | `feat` | Add project documentation, CLAUDE.md guidance, and functions ESLint setup |

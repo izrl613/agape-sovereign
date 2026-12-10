@@ -147,7 +147,7 @@ architectRouter.post("/", architectLimiter, async (req: Request, res: Response) 
     const receipts = Array.isArray(req.body.receipts) ? req.body.receipts.slice(0, 64) : [];
     const receiptLines = receipts.length
       ? receipts.map((r: {module: string; status: string; source: string; sealedAt: string; sha256Id: string}) =>
-          `- ${r.module}: ${r.status} via ${r.source} (sealed ${r.sealedAt}, SHA-256 ${r.sha256Id}...)`).join("\n")
+        `- ${r.module}: ${r.status} via ${r.source} (sealed ${r.sealedAt}, SHA-256 ${r.sha256Id}...)`).join("\n")
       : "No sealed module receipts yet.";
 
     const systemPrompt = [

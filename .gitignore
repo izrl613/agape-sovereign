@@ -70,6 +70,9 @@ public/assets/
 "skills/* 2"
 skills/*\ 2
 
+# Firebase debug logs (including space-suffixed copies)
+firebase-debug*.log
+
 # Debug/session screenshots and Apple Pages scratch docs
 *.pages
 architect-ai/

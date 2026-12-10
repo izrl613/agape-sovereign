@@ -13,6 +13,12 @@
 
 ---
 
+## ✅ Resolved 2026-12-10 (Regression Recovery)
+
+- **CRITICAL — Firestore isolation**: blanket `allow read, write: if request.auth != null` reverted; full 219-line least-privilege ruleset restored (owner-only receipts/enclave, default-deny catch-all).
+- **Deploy blocker (regression)**: function exports removed in `66764a11a` → `authApi`/`architectApi` re-exported.
+- **Runtime deps (regression)**: auth/WebAuthn/CSRF/Google Cloud packages restored to `functions/package.json`.
+
 ## ✅ Resolved 2026-12-10 (Production Readiness Pass)
 
 - **Deploy blocker**: `functions/src/index.ts` exported no functions → `authApi` and `architectApi` are now re-exported.

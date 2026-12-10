@@ -1,4 +1,4 @@
-declare module 'csrf-csrf' {
+declare module "csrf-csrf" {
   interface DoubleCsrfOptions {
     getSecret: (req: any) => string;
     cookieOptions?: any;

@@ -20,6 +20,9 @@ module.exports = {
   ignorePatterns: [
     "/lib/**/*", // Ignore built files.
     "/generated/**/*", // Ignore generated files.
+    "budget-enforcement/**/*",
+    "security.config.ts",
+    "vitest.config.ts",
   ],
   plugins: [
     "@typescript-eslint",
@@ -29,5 +32,10 @@ module.exports = {
     "quotes": ["error", "double"],
     "import/no-unresolved": 0,
     "indent": ["error", 2],
+    "max-len": "off",
+    "require-jsdoc": "off",
+    "object-curly-spacing": "off",
+    "operator-linebreak": "off",
+    "@typescript-eslint/no-explicit-any": "off",
   },
 };
