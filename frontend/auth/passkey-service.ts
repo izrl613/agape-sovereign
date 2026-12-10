@@ -218,11 +218,16 @@ export class PasskeyService {
     }
 
     // Send the assertion back for verification
-    const verifyRes = await postWithCsrf(
-      '/verify-login',
-      { ...assertionPayload, email: normalizedEmail },
-      normalizedEmail ? { 'X-Passkey-Email': normalizedEmail } : {},
-    );
+    const verifyRes = await fetch(`${BASE}/verify-login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(await csrfHeaders()),
+        ...(normalizedEmail ? { 'X-Passkey-Email': normalizedEmail } : {}),
+      },
+      body: JSON.stringify({ ...assertionPayload, email: normalizedEmail }),
+    });
 
     if (!verifyRes.ok) {
       if (

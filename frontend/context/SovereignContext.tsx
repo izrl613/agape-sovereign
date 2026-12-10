@@ -79,11 +79,9 @@ interface SovereignContextType {
   clearSession: () => Promise<void>;
 }
 
-const ADMIN_EMAILS = ['idin@agape.nyc', 'agape@sovereign.nyc'];
 const SovereignContext = createContext<SovereignContextType | undefined>(undefined);
 
 const receiptsKey = (uid: string) => `agape-receipts::${uid}`;
-const PASSKEY_SESSION_KEY = 'agape-passkey-session';
 
 async function openSovereignDB() {
   return new Promise<{ db: IDBDatabase }>((resolve, reject) => {
@@ -134,7 +132,7 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (recoveryCodeInput && recoveryCodeWrap) {
         try {
           const restored = await unwrapDEKFromRecoveryCode(recoveryCodeInput.trim(), recoveryCodeWrap);
-          const refreshedDeviceWrap = await wrapDEKWithPasskey(restored, uid);
+          const refreshedDeviceWrap = await wrapDEKWithPasskey(restored);
           await setDoc(docRef, { passkeyWrap: refreshedDeviceWrap }, { merge: true });
           dekRef.current = restored;
           setDek(restored);
@@ -157,7 +155,7 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     // Initialize new enclave
     const newDek = await generateDEK();
-    const passkeyWrap = await wrapDEKWithPasskey(newDek, uid);
+    const passkeyWrap = await wrapDEKWithPasskey(newDek);
     const newRecoveryCode = generateRecoveryCode();
     const recoveryCodeWrap = await wrapDEKWithRecoveryCode(newDek, newRecoveryCode);
 
@@ -201,24 +199,8 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   }, []);
 
-  // Restore Firebase sessions (Google / Anonymous) and passkey sessions.
+  // Restore Firebase sessions (Google / Anonymous / PASSKEY custom-token).
   useEffect(() => {
-    try {
-      const passkeyRaw = sessionStorage.getItem(PASSKEY_SESSION_KEY);
-      if (passkeyRaw) {
-        try {
-          const p = JSON.parse(passkeyRaw) as { userId: string; email: string };
-          void adoptUser({ id: p.userId, email: p.email, method: 'PASSKEY', isAdmin: ADMIN_EMAILS.includes(p.email) })
-            .finally(() => setAuthReady(true));
-          return;
-        } catch {
-          sessionStorage.removeItem(PASSKEY_SESSION_KEY);
-        }
-      }
-    } catch {
-      // In private browsing or storage disabled environments
-    }
-
     // Safety fallback: ensure authReady is set to true within 1200ms regardless of network state
     const authTimeout = setTimeout(() => {
       setAuthReady(true);
@@ -232,12 +214,17 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
       try {
         if (fbUser) {
-          const method: LoginMethod = fbUser.isAnonymous ? 'ANON' : 'GOOGLE';
+          const tokenResult = await fbUser.getIdTokenResult();
+          const method: LoginMethod = fbUser.isAnonymous
+            ? 'ANON'
+            : tokenResult.claims?.authMethod === 'passkey'
+              ? 'PASSKEY'
+              : 'GOOGLE';
           await adoptUser({
             id: fbUser.uid,
             email: fbUser.email ?? '',
             method,
-            isAdmin: ADMIN_EMAILS.includes((fbUser.email ?? '').toLowerCase()),
+            isAdmin: tokenResult.claims?.admin === true,
           });
         } else if (methodRef.current !== 'PASSKEY') {
           setUserState(null);
@@ -374,11 +361,7 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
     setIsGatewayActive(true);
     await PasskeyService.refreshCSRF();
     const currentUser = auth.currentUser;
-    const idToken =
-      currentUser && !currentUser.isAnonymous
-        ? await currentUser.getIdToken()
-        : undefined;
-    const result = await PasskeyService.register(email, label, idToken);
+    const result = await PasskeyService.register(email, label);
     if (!result.token) {
       throw new Error('Passkey registered, but the server did not issue a session token.');
     }
@@ -508,52 +491,43 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const loginWithPasskey = useCallback(async (email?: string) => {
     const result = await PasskeyService.login(email);
-    try {
-      sessionStorage.setItem(PASSKEY_SESSION_KEY, JSON.stringify(result));
-    } catch {}
-    if (result.token) {
-      try {
-        await signInWithCustomToken(auth, result.token);
-      } catch (tokenErr) {
-        console.warn('[AUTH] Custom token sign-in notice:', tokenErr);
-      }
+    if (!result.token) {
+      throw new Error('Passkey verified but the server did not issue a session token.');
     }
+    const cred = await signInWithCustomToken(auth, result.token);
+    const tokenResult = await cred.user.getIdTokenResult();
     await adoptUser({
-      id: result.userId,
-      email: result.email,
+      id: cred.user.uid,
+      email: result.email || cred.user.email || '',
       method: 'PASSKEY',
-      isAdmin: ADMIN_EMAILS.includes(result.email.toLowerCase()),
+      isAdmin: tokenResult.claims?.admin === true,
     });
   }, [adoptUser]);
 
   const registerPasskey = useCallback(async (email: string, label?: string) => {
     const result = await PasskeyService.register(email, label);
-    try {
-      sessionStorage.setItem(PASSKEY_SESSION_KEY, JSON.stringify(result));
-    } catch {}
-    if (result.token) {
-      try {
-        await signInWithCustomToken(auth, result.token);
-      } catch (tokenErr) {
-        console.warn('[AUTH] Custom token sign-in notice:', tokenErr);
-      }
+    if (!result.token) {
+      throw new Error('Passkey registered but the server did not issue a session token.');
     }
+    const cred = await signInWithCustomToken(auth, result.token);
+    const tokenResult = await cred.user.getIdTokenResult();
     await adoptUser({
-      id: result.userId,
-      email: result.email,
+      id: cred.user.uid,
+      email: result.email || cred.user.email || '',
       method: 'PASSKEY',
-      isAdmin: ADMIN_EMAILS.includes(result.email.toLowerCase()),
+      isAdmin: tokenResult.claims?.admin === true,
     });
   }, [adoptUser]);
 
   const loginWithGoogle = useCallback(async (): Promise<string | null> => {
     const { user: fbUser, accessToken } = await signInWithGoogle();
     setGoogleAccessToken(accessToken);
+    const tokenResult = await fbUser.getIdTokenResult();
     await adoptUser({
       id: fbUser.uid,
       email: fbUser.email ?? '',
       method: 'GOOGLE',
-      isAdmin: ADMIN_EMAILS.includes((fbUser.email ?? '').toLowerCase()),
+      isAdmin: tokenResult.claims?.admin === true,
     });
     return accessToken;
   }, [adoptUser]);
@@ -571,11 +545,12 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
     const { user: fbUser, accessToken } = await linkGoogleToCurrentUser();
     setGoogleAccessToken(accessToken);
+    const tokenResult = await fbUser.getIdTokenResult();
     await adoptUser({
       id: fbUser.uid,
       email: fbUser.email ?? '',
       method: 'GOOGLE',
-      isAdmin: ADMIN_EMAILS.includes((fbUser.email ?? '').toLowerCase()),
+      isAdmin: tokenResult.claims?.admin === true,
     });
     return accessToken;
   }, [adoptUser, loginWithGoogle, user]);

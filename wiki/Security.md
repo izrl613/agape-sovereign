@@ -2,14 +2,18 @@
 
 ## Security Status
 
-**✅ Audit Verified (November 3, 2026)**: The system underwent comprehensive automated and architectural verification (`SECURITY_AUDIT_REPORT_2026-11-03.md`) and was confirmed **FULLY COMPLIANT** with the Agape Sovereign Enclave 2026 zero-knowledge specifications.
+**✅ Hardened December 10, 2026**: Production-readiness pass completed. Lint, TypeScript, 22 automated security tests, and both frontend/functions builds pass.
 
 ### Security Hardening Achievements
-1. **AES-256-GCM Envelope Encryption (`src/lib/encryption.ts`, `src/services/envelopeService.ts`)**: Data Encryption Keys (DEKs) wrapped via hardware-backed WebAuthn passkeys and 120-bit entropy recovery codes. Memory sanitized via zero-fill buffer overwrites immediately after use.
-2. **Peppering & SHA-256 Fingerprinting (`SovereignEncryption.generateIntegrityHash`)**: Cryptographic peppering with server secret salt guarantees tamper detection across all vector receipts.
-3. **Strict Zero-Grey & Isolation Mandate**: UI strictly bound to Deep Sovereign Dark Blue (`#0B1020`) and the Neon Triad (Magenta `#FF2E9F`, Electric Blue `#00D4FF`, Burnt Orange `#FF7A18`).
-4. **Local-First AI & In-Memory PDF Compilation**: Offline inference via Ollama/LMStudio; client-side RAM compilation using `jsPDF` preventing any outbound transmission of unencrypted PII.
-5. **Rate-Limiter & Free-Tier Guard (`src/services/quotaGuard.ts`)**: Hard-capped 15 RPM protection ensuring $0.00 cloud operational cost.
+1. **AES-256-GCM Envelope Encryption (`frontend/services/sha256Vault.ts`)**: DEKs are wrapped by a per-device AES-GCM key generated once in the browser plus a 120-bit recovery code. Legacy v1 wraps remain readable. The old shared public-constant passkey key has been retired for new wraps.
+2. **Signed Session Cookies Only**: `__session` ceremony state is read exclusively from signed cookies; unsigned attacker-supplied cookies are ignored.
+3. **Passkey Registration Guardrails**: Unauthenticated callers may only create a brand-new account. Existing accounts require a matching Bearer token; anonymous sessions are rejected; `verify-registration` never trusts a client-supplied `userId`.
+4. **Verified Admin Claims**: Admin status comes only from top-level Firebase custom-token `admin` claims. Hard-coded email allowlists and unverified passkey session restore were removed.
+5. **CSRF (`csrf-csrf` v3)**: Double-submit tokens, Origin allowlist, and SameSite=Strict cookies; token issuance fails closed with a logged 500.
+6. **Local-First AI & In-Memory PDF Compilation**: Offline inference via Ollama/LMStudio; client-side RAM compilation using `jsPDF` preventing any outbound transmission of unencrypted PII.
+7. **Rate-Limiter & Free-Tier Guard (`frontend/services/quotaGuard.ts`)**: Hard-capped 15 RPM protection ensuring $0.00 cloud operational cost.
+
+> **Residual gap:** passkey wraps are device-held, not yet WebAuthn-PRF-bound, and production should set a stable `PASSKEY_COOKIE_SIGNING_KEY` in Secret Manager. See `docs/SOVEREIGN_AUTOMATION.md`.
 
 ---
 

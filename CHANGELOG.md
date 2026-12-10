@@ -276,5 +276,34 @@
 
 ---
 
+## [2026-12-10] Production Readiness Hardening
+
+### Fixed
+- **Cloud Functions exports restored** (`functions/src/index.ts`): `authApi` and `architectApi` are exported again so `firebase deploy --only functions` actually publishes both services.
+- **Declared runtime dependencies** (`functions/package.json`): added previously undeclared imports (`express`, `cookie-parser`, `cors`, `csrf-csrf`, `@simplewebauthn/server` v13, `@google-cloud/error-reporting`, `@google-cloud/bigquery`, `jspdf`) so a clean install can build and deploy.
+- **CSRF token issue path** (`functions/src/auth.ts`): migrated to `csrf-csrf` v3 `generateToken` and `getTokenFromRequest`; token issuance now fails closed with a logged 500 instead of an unhandled exception.
+- **Session cookie trust** (`functions/src/auth.ts`): unsigned `__session` cookies are no longer accepted; only signed cookies resolve a ceremony.
+- **Passkey registration takeover paths** (`functions/src/auth.ts`): unauthenticated callers can only register a brand-new email; existing accounts require a matching Bearer token, anonymous sessions are rejected, and `verify-registration` no longer trusts a client-supplied `userId`.
+- **Admin custom claim** (`functions/src/auth.ts`): claims are passed at the top level to `createCustomToken`, so `admin: true` is actually honoured by Firebase Auth.
+- **Frontend admin authority** (`frontend/context/SovereignContext.tsx`): removed hard-coded `ADMIN_EMAILS` and the unverified passkey `sessionStorage` restore path; admin status now comes only from verified ID-token claims.
+- **Passkey DEK wrapping** (`frontend/services/sha256Vault.ts`): v2 wraps use a per-device AES-GCM key stored only in this browser instead of the shared public constant; legacy v1 wraps remain readable.
+- **Threat Radar** (`frontend/components/ThreatRadarView.tsx`): updated to the current `aggregateLiveThreatFeeds` / `correlateThreatsWithVectors` / `executeCountermeasure` API.
+- **Type errors** (`frontend/auth/passkey-service.ts`, `frontend/context/SovereignContext.tsx`): replaced the missing `postWithCsrf` helper, aligned DEK wrap signatures, and removed the obsolete `register(..., idToken)` argument.
+- **Test command** (`package.json`): `npm test` now runs the repo's Vitest security suite instead of a non-existent `functions` test script.
+
+### Verified
+- `npm run lint` — PASS (0 warnings)
+- `npm run typecheck` — PASS
+- `npm test` — 4 files / 22 tests PASS
+- `npm run build` (frontend) — PASS
+- `npm --prefix functions run build` — PASS
+
+### Still Open
+- Final hardware-bound production deploy and public beta launch (Milestone 5).
+- Stable `PASSKEY_COOKIE_SIGNING_KEY` should be set in Secret Manager (deploy currently tolerates an ephemeral per-instance key).
+- WebAuthn PRF binding would further strengthen the device-held passkey wrap.
+
+---
+
 _This CHANGELOG is auto-maintained. Updates are committed as part of the daily autonomous compliance workflow._
-_Last updated: 2026-11-09_
+_Last updated: 2026-12-10_

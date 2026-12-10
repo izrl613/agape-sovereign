@@ -13,7 +13,7 @@
     "lint": "npm --prefix frontend run lint",
     "check": "npm --prefix frontend run check",
     "typecheck": "npm --prefix frontend run typecheck",
-    "test": "npm --prefix functions test",
+    "test": "vitest run --config vitest.security.config.mts",
     "deploy": "firebase deploy",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:functions": "firebase deploy --only functions",

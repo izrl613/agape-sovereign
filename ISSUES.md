@@ -2,7 +2,7 @@
 
 > **Agape Sovereign Enclave 2026**
 > Active Issue Status & Bug/Feature/Vulnerability Tracking
-> Last Synced: 2026-11-09
+> Last Synced: 2026-12-10
 
 ---
 
@@ -10,6 +10,17 @@
 
 - **Phase 4 Hardening**: Completed Nov 3, 2026 (Passed zero-knowledge cryptographic & memory sanitization audit).
 - **Phase 5 Production Rollout**: Active in-progress (DIFF engine integration, Zero-Grey UI, 15 RPM Quota Guard).
+
+---
+
+## ✅ Resolved 2026-12-10 (Production Readiness Pass)
+
+- **Deploy blocker**: `functions/src/index.ts` exported no functions → `authApi` and `architectApi` are now re-exported.
+- **Clean-install blocker**: several runtime imports were undeclared in `functions/package.json`; dependencies were added and `functions` builds from a fresh install.
+- **Auth hardening**: unsigned `__session` fallback removed; unauthenticated passkey registration onto existing accounts rejected; anonymous registrations rejected; client-supplied `userId` no longer trusted on `verify-registration`; admin claims passed top-level.
+- **Frontend auth**: hard-coded `ADMIN_EMAILS` and unverified passkey session restore removed; admin comes from verified ID-token claims.
+- **Crypto**: passkey DEK wraps now use a per-device key (v2) with legacy v1 read support.
+- **Quality gates**: Threat Radar migrated to the current service API; frontend typecheck, lint, 22 security tests, and both builds pass.
 
 ---
 

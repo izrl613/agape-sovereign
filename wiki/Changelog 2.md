@@ -1,7 +1,7 @@
 # Agape Sovereign — Full Journey Changelog
 
 > _From Project Genesis to v2.0 — every commit, issue, and milestone documented._
-> _Repo created: 2026-04-20 · Last updated: 2026-11-09_
+> _Repo created: 2026-04-20 · Last updated: 2026-12-10_
 
 ---
 
@@ -15,6 +15,7 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-10 | `fix` | Production-readiness hardening: restore `authApi`/`architectApi` exports, declare missing function dependencies, close unsigned-cookie and passkey-takeover paths, top-level admin claims, remove hard-coded admin emails, per-device passkey DEK wrap, repair Threat Radar + typecheck. Lint, typecheck, 22 tests, and both builds pass |
 | 2026-11-09 | `fix` | Add tsconfigRootDir and ESLint configuration across functions |
 | 2026-11-05 | `feat` | Add project documentation, CLAUDE.md guidance, and functions ESLint setup |
 | 2026-11-05 | `feat` | Implement core sovereign engine, differential modules, and security services |

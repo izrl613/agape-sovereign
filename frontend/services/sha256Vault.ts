@@ -136,14 +136,12 @@ export function shortHash(hash: string): string {
  * Server never sees the naked DEK, passkey, or recovery code.
  * All functions run entirely in the browser — no server involvement.
  *
- * ⚠️ SECURITY FINDING (see docs/SOVEREIGN_AUTOMATION.md):
- * The passkey wrap below is derived from public constants
- * (`agape-dek-master-key` + `agape-dek-passkey-salt`), so it is NOT bound to the
- * authenticator and every user shares the same wrapping key. Anyone holding a
- * `passkeyWrap` (Firestore admin, backup, breach) can recover that user's DEK.
- * The recovery-code wrap is the genuinely zero-knowledge path. Do not describe
- * the passkey wrap as zero-knowledge until it is re-keyed from a secret the
- * server never sees (WebAuthn PRF, or a device-held vault secret).
+ * Passkey wraps (v2) use a per-device wrapping key generated once in this
+ * browser and never sent to the server. This replaces the old public-constant
+ * key (`agape-dek-master-key` + `agape-dek-passkey-salt`) that every user
+ * shared. Legacy v1 wraps remain readable so existing users are not stranded.
+ * Stronger still would be WebAuthn PRF binding; until then the device secret is
+ * the security boundary and a stolen `passkeyWrap` alone is not enough.
  */
 
 export interface EnvelopeKeys {
@@ -159,30 +157,47 @@ export function generateRecoveryCode(): string {
   return b64(bytes);
 }
 
-/** Wrap DEK with passkey-derived key (PBKDF2 + HKDF). */
-// ⚠️ Not authenticator-bound: see the SECURITY FINDING note above.
-export async function wrapDEKWithPasskey(dek: CryptoKey): Promise<string> {
-  const material = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode('agape-dek-master-key'),
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  );
-  const passkeyKey = await crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: new TextEncoder().encode('agape-dek-passkey-salt'), iterations: 150_000, hash: 'SHA-256' },
-    material,
+const DEVICE_WRAP_STORAGE_KEY = 'agape-device-wrapping-key-v2';
+const LEGACY_PASSKEY_KEY_MATERIAL = 'agape-dek-master-key';
+const LEGACY_PASSKEY_SALT = 'agape-dek-passkey-salt';
+
+/**
+ * Per-device AES-GCM wrapping key. Generated once in this browser (stored in
+ * localStorage) and never transmitted, so a `passkeyWrap` copied from Firestore
+ * cannot be decrypted on another device.
+ */
+export async function getOrCreateDeviceWrappingKey(): Promise<CryptoKey> {
+  const existing = localStorage.getItem(DEVICE_WRAP_STORAGE_KEY);
+  if (existing) {
+    const raw = Uint8Array.from(atob(existing), (c) => c.charCodeAt(0));
+    return crypto.subtle.importKey(
+      'raw',
+      raw,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt'],
+    );
+  }
+  const key = await crypto.subtle.generateKey(
     { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt']
+    true,
+    ['encrypt', 'decrypt'],
   );
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
+  localStorage.setItem(DEVICE_WRAP_STORAGE_KEY, b64(raw));
+  return key;
+}
+
+/** Wrap DEK with the per-device wrapping key (v2). */
+export async function wrapDEKWithPasskey(dek: CryptoKey): Promise<string> {
+  const deviceKey = await getOrCreateDeviceWrappingKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
-    passkeyKey,
+    deviceKey,
     await crypto.subtle.exportKey('raw', dek)
   );
-  return btoa(JSON.stringify({ iv: b64(iv), data: b64(new Uint8Array(encrypted)) }));
+  return btoa(JSON.stringify({ v: 2, iv: b64(iv), data: b64(new Uint8Array(encrypted)) }));
 }
 
 /** Wrap DEK with recovery code-derived key (PBKDF2, v2: per-wrap random salt). */
@@ -214,27 +229,34 @@ export async function wrapDEKWithRecoveryCode(dek: CryptoKey, recoveryCodeB64: s
 
 /** Unwrap DEK from passkey wrap (called when user presents passkey). */
 export async function unwrapDEKFromPasskey(passkeyWrapB64: string): Promise<CryptoKey> {
-  const wrap = JSON.parse(atob(passkeyWrapB64)) as { iv: string; data: string };
+  const wrap = JSON.parse(atob(passkeyWrapB64)) as { v?: number; iv: string; data: string };
   const encrypted = new Uint8Array(atob(wrap.data).split('').map(c => c.charCodeAt(0)));
   const iv = new Uint8Array(atob(wrap.iv).split('').map(c => c.charCodeAt(0)));
 
-  const material = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode('agape-dek-master-key'),
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  );
-  const passkeyKey = await crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: new TextEncoder().encode('agape-dek-passkey-salt'), iterations: 150_000, hash: 'SHA-256' },
-    material,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt']
-  );
+  let wrappingKey: CryptoKey;
+  if (wrap.v === 2) {
+    wrappingKey = await getOrCreateDeviceWrappingKey();
+  } else {
+    // Legacy v1 wraps used a shared public constant. Read-only compatibility.
+    const material = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(LEGACY_PASSKEY_KEY_MATERIAL),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+    wrappingKey = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: new TextEncoder().encode(LEGACY_PASSKEY_SALT), iterations: 150_000, hash: 'SHA-256' },
+      material,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
   const dekRaw = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv },
-    passkeyKey,
+    wrappingKey,
     encrypted
   );
   return crypto.subtle.importKey(

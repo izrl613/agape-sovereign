@@ -37,5 +37,6 @@
 - [x] **Strict Zero-Grey UI**: Full AEGIS/Sovereign Dark Blue (`#0B1020`) and Neon Triad theme implementation.
 - [x] **Client-Side MCP Web Worker**: Offloading cryptographic hashing & Gemini AI queries without UI jank.
 - [x] **Zero-Cost Quota Guard**: Hard 15 RPM cap and batching for Firebase free-tier stability.
+- [x] **Production Readiness Hardening (2026-12-10)**: Restored function exports, declared missing runtime dependencies, closed unsigned-cookie / passkey-takeover / client-userId trust paths, fixed top-level admin claims, removed hard-coded admin emails, moved passkey DEK wraps to a per-device key, and repaired the Threat Radar + typecheck. Lint, typecheck, 22 tests, and frontend/functions builds all pass.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.

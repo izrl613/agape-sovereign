@@ -16,6 +16,8 @@ Each vector is processed by a Third Party Agent (TPA) and verified via specializ
 - **Zero-Knowledge**: Data is encrypted at the agent level; the backend only sees encrypted blobs.
 - **Local-First**: AI inference happens locally via MCP server to avoid cloud data leaks.
 - **Passkey Gated**: Final report generation requires a physical hardware handshake.
+- **Per-Device DEK Wrap (v2, 2026-12-10)**: Passkey wraps use a browser-held AES-GCM key, not a shared public constant; legacy v1 wraps remain readable.
+- **Verified Admin Claims**: Admin status is read only from Firebase ID-token `admin` claims — no hard-coded email allowlist.
 
 ## 🚀 Deployment
 Detailed in `deploy-mcp.sh`. Run on a GCP VM with Ollama installed.
