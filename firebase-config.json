@@ -8,7 +8,8 @@
   "storageBucket": "agape-sovereign.firebasestorage.app",
   "locationId": "",
   "apiKey": "AIzaSyAKooAY5zYjxsCrcSAXjm--a77GQ2E4u9g",
-  "authDomain": "sovereign.nyc",
+  "authDomain": "agape-sovereign.firebaseapp.com",
   "messagingSenderId": "956088455461",
-  "measurementId": "G-6YG9BGTWDD"
+  "measurementId": "G-6YG9BGTWDD",
+  "recaptchaSiteKey": ""
 }
