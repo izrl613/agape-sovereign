@@ -30,13 +30,13 @@
   },
   "dependencies": {
     "brew": "^0.0.8",
-    "firebase": "^9.14.0",
-    "firebase-tools": "^13.11.2",
+    "firebase": "^13.5.0",
+    "firebase-tools": "^15.39.0",
     "lmstudio": "^0.0.34",
     "ocx": "^2.0.15"
   },
   "allowScripts": {
     "firebase@13.4.0": true,
-    "firebase-tools@15.37.0": true
+    "firebase-tools@15.39.0": true
   }
 }
