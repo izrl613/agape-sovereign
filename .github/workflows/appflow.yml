@@ -269,8 +269,8 @@ jobs:
           name: functions-lib
           path: functions/lib/
 
-      # Service-account auth (same proven path as deploy.yml /
-      # firebase-hosting-merge.yml). The legacy FIREBASE_TOKEN flow is
+      # Service-account auth (same proven path as deploy.yml).
+      # The legacy FIREBASE_TOKEN flow is
       # deprecated by Firebase and was failing on main.
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
