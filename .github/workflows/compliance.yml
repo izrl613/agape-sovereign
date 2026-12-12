@@ -132,13 +132,21 @@ jobs:
           fi
           echo "Storage deny-all rule present."
 
-      - name: Check admin email allowlist
+      - name: Verify admin authorization is server-verified
         run: |
-          if ! grep -q 'idin@agape.nyc' firestore.rules; then
-            echo "::error::Admin email allowlist missing in firestore.rules."
+          # Admin elevation is granted ONLY through Firebase Auth custom claims
+          # set with the Admin SDK (functions/src/auth.ts). Rules must never
+          # trust client-supplied role/admin fields, and must not keep a
+          # hardcoded email allowlist that can drift from the real gate.
+          if ! grep -q 'request.auth.token.admin == true' firestore.rules; then
+            echo "::error::Admin custom-claim gate missing in firestore.rules."
             exit 1
           fi
-          echo "Admin allowlist verified."
+          if grep -nE 'request\.resource\.data\.(admin|role)[[:space:]]*==' firestore.rules; then
+            echo "::error::firestore.rules trusts client-writable admin/role fields."
+            exit 1
+          fi
+          echo "Admin custom-claim gate verified."
 
   # ----------------------------------------------------------
   # 4. ECRA / Privacy Policy Compliance Checks
