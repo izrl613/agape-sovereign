@@ -55,4 +55,8 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
     CMD curl -f http://localhost:8080/health || exit 1
 
+
+RUN useradd -U -u 1000 appuser && chown -R 1000:1000 /app
+USER 1000
+
 CMD ["./start.sh"]
