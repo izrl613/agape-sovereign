@@ -9,6 +9,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production
+    # AppFlow's deploy-firebase job uses the same repo-scoped group, so the
+    # two main-branch workflows serialize instead of racing the same
+    # production project.
+    concurrency:
+      group: firebase-production-deploy
+      cancel-in-progress: false
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -53,22 +59,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PASSKEY_COOKIE_SIGNING_KEY: ${{ secrets.PASSKEY_COOKIE_SIGNING_KEY }}
-        run: |
-          # Plain params only. The legacy PASSKEY_COOKIE_SECRET /
-          # COOKIE_SECRET names exist on the service as SECRET env
-          # vars and must not be re-declared here (overlap rejection).
-          # Non-secret config values mirror the previously committed
-          # functions/.env.agape-sovereign (now gitignored); secrets
-          # come from GitHub Secrets with empty = documented fallback.
-          {
-            echo "GEMINI_API_KEY=${GEMINI_API_KEY}"
-            echo "GEMINI_MODEL=gemini-2.5-flash-lite"
-            echo "PASSKEY_COOKIE_SIGNING_KEY=${PASSKEY_COOKIE_SIGNING_KEY}"
-            echo "RECAPTCHA_ENABLED=true"
-            echo "NODE_ENV=production"
-            echo "WEBAUTHN_RP_ID=sovereign.nyc"
-            echo "WEBAUTHN_ORIGIN=https://sovereign.nyc"
-          } > functions/.env.agape-sovereign
+        # Shared with AppFlow so the param set cannot drift again
+        # (AppFlow omitting GEMINI_MODEL broke every AppFlow deploy).
+        run: bash scripts/ci/write-functions-env.sh
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
