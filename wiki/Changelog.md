@@ -1,7 +1,7 @@
 # Agape Sovereign — Full Journey Changelog
 
 > _From Project Genesis to v2.0 — every commit, issue, and milestone documented._
-> _Repo created: 2026-04-20 · Last updated: 2026-12-10_
+> _Repo created: 2026-04-20 · Last updated: 2026-12-13_
 
 ---
 
@@ -15,6 +15,7 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-13 | `docs` | Production phase pass: restored the 2026-12-12 integrity review artifacts, reverted hosting cache churn, updated MILESTONES.md and wiki (new Production Phase page). Lint, typecheck, 22 security tests, plugin registry verification, and secure scan all pass |
 | 2026-12-10 | `fix` | Regression recovery: restore least-privilege Firestore rules (blanket authenticated read/write removed), re-export `authApi`/`architectApi`, restore auth/WebAuthn/CSRF runtime dependencies, add integrity review. Lint, typecheck, 22 tests, functions build pass |
 | 2026-12-10 | `fix` | Production-readiness hardening: restore `authApi`/`architectApi` exports, declare missing function dependencies, close unsigned-cookie and passkey-takeover paths, top-level admin claims, remove hard-coded admin emails, per-device passkey DEK wrap, repair Threat Radar + typecheck. Lint, typecheck, 22 tests, and both builds pass |
 | 2026-11-09 | `fix` | Add tsconfigRootDir and ESLint configuration across functions |

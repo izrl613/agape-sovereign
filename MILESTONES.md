@@ -39,5 +39,6 @@
 - [x] **Zero-Cost Quota Guard**: Hard 15 RPM cap and batching for Firebase free-tier stability.
 - [x] **Production Readiness Hardening (2026-12-10)**: Restored function exports, declared missing runtime dependencies, closed unsigned-cookie / passkey-takeover / client-userId trust paths, fixed top-level admin claims, removed hard-coded admin emails, moved passkey DEK wraps to a per-device key, and repaired the Threat Radar + typecheck. Lint, typecheck, 22 tests, and frontend/functions builds all pass.
 - [x] **Regression Recovery (2026-12-10)**: Reverted the blanket authenticated Firestore rule to the full least-privilege ruleset, re-exported `authApi`/`architectApi`, restored WebAuthn/CSRF/Google Cloud runtime dependencies, and added `docs/security/INTEGRITY-REVIEW-2026-12-10.md`.
+- [x] **Production Phase Pass (2026-12-13)**: Restored the 2026-12-12 integrity review artifacts, reverted hosting cache churn, updated milestone and wiki docs. Lint, typecheck, 22 security tests, plugin registry verification, and the 16-vector secure scan all pass.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.
