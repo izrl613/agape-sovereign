@@ -41,5 +41,6 @@
 - [x] **Regression Recovery (2026-12-10)**: Reverted the blanket authenticated Firestore rule to the full least-privilege ruleset, re-exported `authApi`/`architectApi`, restored WebAuthn/CSRF/Google Cloud runtime dependencies, and added `docs/security/INTEGRITY-REVIEW-2026-12-10.md`.
 - [x] **Production Phase Pass (2026-12-13)**: Restored the 2026-12-12 integrity review artifacts, reverted hosting cache churn, updated milestone and wiki docs. Lint, typecheck, 22 security tests, plugin registry verification, and the 16-vector secure scan all pass.
 - [x] **Automation Flow Update (2026-12-13)**: Removed the duplicate one-shot "Daily codebase integrity security review", fixed the Weekly codebase integrity security review (removed stray expiry), converted the Project phase workflow to a daily cron, and added "Daily code review" (CodeRabbit-style) and "Autonomous task" (Devin-style) automations.
+- [x] **CodeRabbit/Devin Feature Parity (2026-12-13)**: Added Weekly code review (cron `0 3 * * 1`), On-demand code review (one-shot at trigger), and Self-review (one-shot at trigger) automations.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.

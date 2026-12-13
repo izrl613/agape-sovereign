@@ -39,6 +39,14 @@ The five-step project phase workflow:
 
 ---
 
+## CodeRabbit/Devin Feature Parity (2026-12-13)
+
+- Added "Weekly code review" (cron `0 3 * * 1`, Mondays 03:00 ET).
+- Added "On-demand code review" (one-shot `at` trigger).
+- Added "Self-review" (one-shot `at` trigger).
+
+---
+
 ## Recommended items (still open)
 
 - Final Hardware-Bound Production Deploy: live rollout and production traffic validation on sovereign.nyc.
