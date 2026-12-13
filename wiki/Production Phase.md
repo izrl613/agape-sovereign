@@ -30,6 +30,15 @@ The five-step project phase workflow:
 
 ---
 
+## Automation flow update (2026-12-13)
+
+- Removed the duplicate one-shot "Daily codebase integrity security review".
+- Weekly codebase integrity security review: removed the stray `expires` (cron `0 3 * * 1`, Mondays 03:00 ET).
+- Project phase workflow: converted from a one-shot trigger to a daily cron (`0 3 * * *`).
+- Added "Daily code review" (CodeRabbit-style; cron `0 3 * * *`) and "Autonomous task" (Devin-style; cron `0 4 * * *`).
+
+---
+
 ## Recommended items (still open)
 
 - Final Hardware-Bound Production Deploy: live rollout and production traffic validation on sovereign.nyc.
