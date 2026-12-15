@@ -44,6 +44,7 @@ The five-step project phase workflow:
 - Added "Weekly code review" (cron `0 3 * * 1`, Mondays 03:00 ET).
 - Added "On-demand code review" (one-shot `at` trigger).
 - Added "Self-review" (one-shot `at` trigger).
+- Raised per-test timeouts to 20s for the heavy PBKDF2 (210k iteration) DEK wrap/receipt tests in `tests/auth-runtime.test.ts` and `tests/module-receipt.test.ts`.
 
 ---
 

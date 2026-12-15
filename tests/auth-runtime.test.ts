@@ -480,5 +480,5 @@ describe('Runtime Auth Protocol & Security Verification', () => {
     const id2 = await sovereignIdFor('uid-1', 'user@sovereign.nyc', 'PASSKEY');
     expect(id1).toBe(id2);
     expect(id1).toMatch(/^[a-f0-9]{64}$/);
-  });
+  }, 20_000);
 });

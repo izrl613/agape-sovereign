@@ -86,7 +86,7 @@ describe('module receipt attestation', () => {
     // 2. Cross-language verification: same digest contract as the MCP server.
     const { body, ...meta } = receipt.attestation!;
     await expect(verifyReceipt(meta, body)).resolves.toBe(true);
-  });
+  }, 20_000);
 
   it('fails closed when the attestation body is tampered with', async () => {
     const dek = await generateDEK();
@@ -106,7 +106,7 @@ describe('module receipt attestation', () => {
     await expect(verifyReceiptAttestation(tampered)).resolves.toBe(false);
     const { body, ...meta } = tampered;
     await expect(verifyReceipt(meta, body)).resolves.toBe(false);
-  });
+  }, 20_000);
 });
 
 describe('recovery-code wrap', () => {
@@ -121,7 +121,7 @@ describe('recovery-code wrap', () => {
 
     const recovered = await unwrapDEKFromRecoveryCode(code, wrap);
     await assertSameKey(dek, recovered);
-  });
+  }, 20_000);
 
   it('still unwraps a legacy v1 wrap', async () => {
     const dek = await generateDEK();
@@ -133,5 +133,5 @@ describe('recovery-code wrap', () => {
 
     const recovered = await unwrapDEKFromRecoveryCode(code, legacy);
     await assertSameKey(dek, recovered);
-  });
+  }, 20_000);
 });
