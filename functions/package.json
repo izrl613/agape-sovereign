@@ -20,7 +20,7 @@
     "@genkit-ai/firebase": "^1.45.0",
     "@genkit-ai/google-genai": "^1.45.0",
     "@google-cloud/bigquery": "^7.9.4",
-    "@google-cloud/error-reporting": "^3.0.6",
+    "@google-cloud/error-reporting": "^4.4.1",
     "@simplewebauthn/server": "^13.3.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
