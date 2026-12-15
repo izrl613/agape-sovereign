@@ -1,0 +1,38 @@
+--- Craft Anything 0.7.0: a run started 2026-12-15 02:15:56 UTC ---
+02:15:56 stage Getting the builder ready…
+02:15:56 stage Building the first version…
+02:15:56 note  Reading the investigation so far…
+02:20:56 ERROR Ollama: Ollama took the request but didn't start answering in time.
+02:20:56 ERROR A large model may still be loading, or reading a long prompt: a smaller context length in the server's settings makes both faster. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+02:20:56 ERROR Details: /Users/aarondavid/Library/Application Support/craft-anything/logs/agent-2026-12-15-022056-9040-0.log
+02:20:56 note  The builder's turn ended (0 tokens in, 0 out)
+02:20:57 stage Waiting 30 seconds before retrying the builder (retry 1 of 3).
+02:26:27 ERROR Ollama: Ollama took the request but didn't start answering in time.
+02:26:27 ERROR A large model may still be loading, or reading a long prompt: a smaller context length in the server's settings makes both faster. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+02:26:27 ERROR Details: /Users/aarondavid/Library/Application Support/craft-anything/logs/agent-2026-12-15-022627-9040-1.log
+02:26:27 note  The builder's turn ended (0 tokens in, 0 out)
+02:26:27 stage Waiting 60 seconds before retrying the builder (retry 2 of 3).
+02:32:27 ERROR Ollama: Ollama took the request but didn't start answering in time.
+02:32:27 ERROR A large model may still be loading, or reading a long prompt: a smaller context length in the server's settings makes both faster. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+02:32:27 ERROR Details: /Users/aarondavid/Library/Application Support/craft-anything/logs/agent-2026-12-15-023227-9040-2.log
+02:32:27 note  The builder's turn ended (0 tokens in, 0 out)
+02:32:27 stage Waiting 90 seconds before retrying the builder (retry 3 of 3).
+02:38:58 ERROR Ollama: Ollama took the request but didn't start answering in time.
+02:38:58 ERROR The build stopped after 3 retries. Your progress is saved. Try again to continue this project. A large model may still be loading, or reading a long prompt: a smaller context length in the server's settings makes both faster. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+02:38:58 ERROR Details: /Users/aarondavid/Library/Application Support/craft-anything/logs/agent-2026-12-15-023858-9040-3.log
+02:38:58 note  The builder's turn ended (0 tokens in, 0 out)
+02:38:58 ERROR Ollama: Ollama took the request but didn't start answering in time. The build stopped after 3 retries. Your progress is saved. Try again to continue this project. A large model may still be loading, or reading a long prompt: a smaller context length in the server's settings makes both faster. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+--- Craft Anything 0.7.0: a run started 2026-12-15 02:38:58 UTC ---
+02:38:58 stage Getting the builder ready…
+02:39:00 stage Building the first version…
+02:39:00 note  Reading the investigation so far…
+02:43:30 said  I'll start by investigating the new evidence you added to the project folder: `Users/aarondavid/...`
+02:43:30 said  To study this new folder, I'd like to know more about the contents and structure of the `/Users/aarondavid/Desktop/AGAPE SOVEREIGN/` folder. Can I capture a screenshot or list of files in this folder?
+02:43:30 note  The builder's turn ended (4096 tokens in, 75 out)
+02:43:30 stage Checking the build…
+02:43:31 stage Checking the build (1 of 2): build…
+02:43:34 stage Checking the build (2 of 2): own-tests…
+02:43:36 done  Check build: `npm run build --if-present` passed.
+02:43:36 done  Check own-tests: `npm test` passed.
+02:43:36 stage Ready: all 2 checks pass.
+02:43:36 stage Ready: all 2 checks pass.

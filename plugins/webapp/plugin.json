@@ -1,0 +1,16 @@
+{
+  "id": "webapp",
+  "name": "Web App Integration",
+  "version": "1.0.0",
+  "description": "Sovereign design tokens, strict no-grey UI mandate, and app metadata.",
+  "entry": "./index.ts",
+  "capabilities": [
+    "webapp.theme",
+    "webapp.info"
+  ],
+  "security": {
+    "zeroKnowledge": true,
+    "handlesPii": false,
+    "requiresSecrets": false
+  }
+}

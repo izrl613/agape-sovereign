@@ -22,14 +22,14 @@ Agape Sovereign processes sensitive identity and privacy information. This contr
 
 External verification is an explicit disclosure, not zero-knowledge processing:
 
-1. The selected provider and purpose are shown to the user, who grants consent for a named set of fields.
+1. The provider list supplies the provider name, purpose, privacy-policy link, retention statement, and allowed fields. The calling application must display those details and obtain the user's confirmation for the exact fields before invoking verification; the MCP tool itself is not a consent screen.
 2. A registered provider adapter receives only those fields and only when its declared allowlist permits them. Arbitrary URLs and generic proxy requests are prohibited.
-3. The provider necessarily receives the selected values in plaintext. Providers that cannot meet this disclosure model must not be used; local checks are the fallback.
-4. Provider responses are reduced to a status, bounded check labels, and an opaque provider reference. Request values and raw provider responses are not logged or retained by the TPA.
-5. The verification receipt is encrypted at the user-controlled boundary before Architect AI stores it. The encryption key must never be sent to the provider, Architect AI, or the backend.
-6. PDF generation receives validated fields and findings only after the user-authorized local decrypt step. Its input contract is `briefing`, `mapped_fields`, `validation_warnings`, and `validation_errors` as defined by `agents/pdf_generation_agent.py`.
+3. The provider necessarily receives the selected values in plaintext. Ciphertext cannot be checked by ordinary APIs. Sensitive schema-marked fields are excluded by the active PWA; if any module lacks a compatible configured provider, consent, or passing result, the PDF export is blocked.
+4. Provider responses are reduced to a status and static check labels from trusted local configuration. Raw responses, provider references, and request values are not returned or retained by the TPA.
+5. A SHA-256 digest and a local HMAC bind the provider result to the run, vector, selected field names, and a keyed commitment to the selected input. The HMAC authenticates the local gateway receipt, not the provider's truthfulness.
+6. The PWA revalidates every receipt through the local MCP gateway before on-device PDF generation. The Python PDF agent separately checks the HMAC and keyed input commitment when receipt-backed fields are provided. Both gates block missing, inconclusive, failed, invalid, or tampered receipts.
 
-The current `agents/third-party-agent.ts` accepts the encrypted module value and defines local decrypt/encrypt ports plus consent, allowlist, minimization, and receipt handling. No provider adapters are registered yet, and the existing HTTP vector endpoint cannot supply those in-process crypto ports. Until the local bridge and provider adapters exist, verification must fail closed; this interface alone is not a production-ready provider integration. The existing Python PDF agent is a separate pipeline and is not yet wired to Architect AI's packet store.
+The local Architect MCP server has a generic HTTPS JSON adapter and adapter registry. No vendor is enabled by default. Compatible APIs are configured through trusted local manifests; OAuth, signed requests, or unusual schemas require a provider-specific adapter. The active PWA report flow prepares fields with local Qwen/Gemma, requires per-module provider and exact-field consent, then revalidates HMAC receipts before generating the PDF. The Python orchestrator also accepts signed receipts and selected verification fields for its separate PDF pipeline.
 
 The current browser helper uses AES-GCM, but derives its key from the Firebase UID and a fixed salt, and falls back to Base64 encoding if Web Crypto fails. That is encrypted storage, but it is not a strong zero-knowledge key arrangement. Do not use that helper as the TPA's production key boundary; verification should wait for the intended user-controlled key flow to be defined and connected.
 

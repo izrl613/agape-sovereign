@@ -36,13 +36,58 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { DEFAULT_MODEL, OLLAMA_BASE_URL } from "./config.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { z } from "zod";
+import {
+  ProviderRegistry,
+  RestJsonProviderAdapter,
+  ThirdPartyApiAgent,
+  VALIDATION_PURPOSE,
+  validateReceipt,
+  type ProcessedFields,
+  type ProviderManifest,
+} from "./third-party-agent.js";
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 const PORT = parseInt(process.env.ARCHITECT_MCP_PORT ?? "3001", 10);
+const HOST = process.env.HOST ?? (process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1");
 const OLLAMA_ENDPOINT = process.env.OLLAMA_BASE_URL || OLLAMA_BASE_URL;
 const LMSTUDIO_ENDPOINT = process.env.LMSTUDIO_URL ?? "http://localhost:1234";
 const LMSTUDIO_MODEL = process.env.LMSTUDIO_MODEL ?? "qwen3.5-9b-sushi-coder-rl-mlx";
 const OLLAMA_MODEL   = process.env.ARCHITECT_MODEL || DEFAULT_MODEL;
+
+// Provider endpoints and adapter behavior are trusted local configuration.
+// Requesters can select an installed provider, never supply an arbitrary URL.
+const providerRegistry = new ProviderRegistry();
+const receiptKeyText = process.env.TPA_RECEIPT_HMAC_KEY ?? "";
+const receiptKey = receiptKeyText ? Buffer.from(receiptKeyText, "base64url") : undefined;
+const tpa = new ThirdPartyApiAgent(providerRegistry, receiptKey);
+const providerHosts = new Set<string>((process.env.TPA_ALLOWED_HOSTS ?? "")
+  .split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
+try {
+  if (process.env.K_SERVICE || !["127.0.0.1", "::1", "localhost"].includes(HOST)) {
+    if (process.env.TPA_PROVIDERS_JSON) {
+      throw new Error("Third-party verification is only enabled on a loopback local MCP server.");
+    }
+  } else {
+  const configured = JSON.parse(process.env.TPA_PROVIDERS_JSON ?? "[]") as ProviderManifest[];
+  if (!Array.isArray(configured)) throw new Error("TPA_PROVIDERS_JSON must contain a JSON array.");
+  const adapters = configured.map((manifest) => new RestJsonProviderAdapter(manifest, providerHosts));
+  providerRegistry.registerAll(adapters);
+  }
+} catch (error) {
+  // Fail closed: invalid provider configuration disables all configured vendors.
+  console.error(`[TPA] Provider configuration rejected: ${error instanceof Error ? error.message : "invalid config"}`);
+}
+
+const TPA_SAFE_ERRORS = new Set([
+  "INVALID_RUN_OR_MODULE", "CONSENT_REQUIRED_OR_INVALID", "INVALID_PROCESSED_FIELDS",
+  "PROVIDER_NOT_CONFIGURED", "PROVIDER_MODULE_UNSUPPORTED", "CONSENT_SCOPE_MISMATCH",
+  "CONSENTED_FIELD_MISSING", "INVALID_PROVIDER_RESPONSE", "RECEIPT_VALIDATION_FAILED",
+  "RECEIPT_SIGNING_UNAVAILABLE",
+]);
+function tpaErrorCode(error: unknown): string {
+  const rawCode = error instanceof Error ? error.message : "";
+  return TPA_SAFE_ERRORS.has(rawCode) ? rawCode : "PROVIDER_VERIFICATION_FAILED";
+}
 
 // ── ARCHITECTURE BOUNDARY GUARD ───────────────────────────────────────────────
 // Vertex AI is ONLY permitted for document processing and PDF rendering.
@@ -211,6 +256,57 @@ function createMcpServer(): McpServer {
     name: "architect-ai",
     version: "1.0.0",
   });
+
+  // Tool: list_third_party_providers — discover locally configured connectors
+  server.tool(
+    "list_third_party_providers",
+    "List installed verification providers and their field scopes for one identity vector. No user data is sent.",
+    { module_id: z.string().min(1).max(64) },
+    async ({ module_id }) => ({
+      content: [{ type: "text", text: JSON.stringify({ providers: tpa.listProviders(module_id) }) }],
+    }),
+  );
+
+  // Tool: validate_architect_output — runs after Architect has normalized a vector.
+  server.tool(
+    "validate_architect_output",
+    "Validate structured Architect AI output with a user-selected third-party provider, then locally revalidate and hash the receipt before PDF handoff. The provider receives only the consented fields in plaintext.",
+    {
+      run_id: z.string().min(8).max(80),
+      module_id: z.string().min(1).max(64),
+      provider_id: z.string().min(2).max(64),
+      purpose: z.literal(VALIDATION_PURPOSE),
+      consented_fields: z.array(z.string().min(1).max(64)).min(1).max(20),
+      processed_fields_json: z.string().min(2).max(64 * 1024),
+    },
+    async ({ run_id, module_id, provider_id, purpose, consented_fields, processed_fields_json }) => {
+      try {
+        const processedFields: unknown = JSON.parse(processed_fields_json);
+        if (!processedFields || typeof processedFields !== "object" || Array.isArray(processedFields)) {
+          throw new Error("INVALID_PROCESSED_FIELDS");
+        }
+        const receipt = await tpa.verifyProcessedData({
+          runId: run_id,
+          moduleId: module_id,
+          processedFields: processedFields as ProcessedFields,
+          consent: { providerId: provider_id, purpose, fields: consented_fields },
+        });
+        return {
+          content: [{ type: "text", text: JSON.stringify({
+            pdf_handoff_ready: receipt.status === "verified",
+            requires_review: receipt.status !== "verified",
+            receipt,
+          }) }],
+        };
+      } catch (error) {
+        const code = tpaErrorCode(error);
+        return {
+          isError: true,
+          content: [{ type: "text", text: JSON.stringify({ pdf_handoff_ready: false, error: code }) }],
+        };
+      }
+    },
+  );
 
   // Tool: ask — general privacy/security question
   server.tool(
@@ -445,6 +541,53 @@ app.get("/health", async (_req, res) => {
   });
 });
 
+// Browser bridge for the local PWA. It returns only provider disclosure
+// metadata and normalized receipts; raw provider responses are never exposed.
+app.get("/api/third-party/providers/:moduleId", (req, res) => {
+  res.json({ providers: tpa.listProviders(req.params.moduleId) });
+});
+
+app.post("/api/third-party/validate-architect-output", async (req, res) => {
+  try {
+    const { run_id, module_id, provider_id, purpose, consented_fields, processed_fields } = req.body ?? {};
+    const receipt = await tpa.verifyProcessedData({
+      runId: run_id,
+      moduleId: module_id,
+      processedFields: processed_fields,
+      consent: { providerId: provider_id, purpose, fields: consented_fields },
+    });
+    res.json({
+      pdf_handoff_ready: receipt.status === "verified",
+      requires_review: receipt.status !== "verified",
+      receipt,
+    });
+  } catch (error) {
+    const code = tpaErrorCode(error);
+    const status = code === "PROVIDER_NOT_CONFIGURED" ? 503
+      : code === "PROVIDER_VERIFICATION_FAILED" ? 502
+        : 400;
+    res.status(status).json({ pdf_handoff_ready: false, error: code });
+  }
+});
+
+app.post("/api/third-party/validate-receipts", (req, res) => {
+  const { run_id, receipts } = req.body ?? {};
+  if (typeof run_id !== "string" || !Array.isArray(receipts) || receipts.length === 0 || receipts.length > 16) {
+    res.status(400).json({ valid: false, error: "INVALID_RECEIPTS" });
+    return;
+  }
+  const moduleIds = receipts.map((receipt) => receipt?.moduleId);
+  if (moduleIds.some((moduleId) => typeof moduleId !== "string") || new Set(moduleIds).size !== moduleIds.length) {
+    res.status(400).json({ valid: false, error: "INVALID_RECEIPTS" });
+    return;
+  }
+  const valid = receipts.every((receipt) =>
+    receipt && typeof receipt.moduleId === "string" && receipt.status === "verified" &&
+    validateReceipt(receipt, run_id, receipt.moduleId, receiptKey)
+  );
+  res.status(valid ? 200 : 400).json({ valid, error: valid ? undefined : "RECEIPT_VALIDATION_FAILED" });
+});
+
 // MCP SSE + message endpoints — one session per connection
 const transports = new Map<string, SSEServerTransport>();
 
@@ -597,10 +740,6 @@ app.get("/android/health", async (_req, res) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-// Bind to 0.0.0.0 so Cloud Run (and Docker) can receive traffic on all interfaces.
-// Locally this is equivalent to listening on 127.0.0.1 but also works on 0.0.0.0.
-const HOST = process.env.HOST ?? "0.0.0.0";
-
 app.listen(PORT, HOST, async () => {
   // Auto-detect available AI backend at startup
   await probeBackend();
@@ -633,4 +772,6 @@ app.listen(PORT, HOST, async () => {
   console.log(`     • generate_audit_recommendation`);
   console.log(`     • explain_security_concept`);
   console.log(`     • health_check\n`);
+  console.log(`     • list_third_party_providers`);
+  console.log(`     • validate_architect_output\n`);
 });

@@ -1,6 +1,6 @@
 # Agape Sovereign Plugins
 
-Three built-in plugins extend the secure automation layer. All are
+Six built-in plugins extend the secure automation layer. All are
 zero-knowledge: plaintext PII never leaves the client, and the plugin registry
 never persists tool arguments.
 
@@ -9,6 +9,9 @@ never persists tool arguments.
 | `zero-knowledge` | `zk.*` | AES-256-GCM envelope encrypt/decrypt |
 | `identity-vectors` | `vectors.*` | Canonical 16-vector registry + scoring |
 | `automation` | `automation.*` | Orchestrated scans, receipts, remediation planning |
+| `webapp` | `webapp.*` | Sovereign design tokens, no-grey UI mandate, app metadata |
+| `reporting` | `reporting.*` | Compliance posture (ECRA/GDPR/CCPA, retention) + envelope params |
+| `ai-orchestration` | `ai.*` | AI layer config (Gemini models, RPM cap) + AI policy |
 
 ## Contract
 

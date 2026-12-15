@@ -23,6 +23,12 @@ import { Sha256Badge } from './Sha256Badge';
 import { SaveExportWarningModal } from './SaveExportWarningModal';
 import { classifyReceipt } from '../services/classification';
 import { GOOGLE_CANCELLED } from '../firebase';
+import { openEntry } from '../services/sha256Vault';
+import { processIdentityFieldsLocally } from '../services/architect';
+import type { ArchitectPreparedModule } from './ThirdPartyValidationConsent';
+import { ThirdPartyValidationConsent } from './ThirdPartyValidationConsent';
+import type { ThirdPartyValidationReceipt } from '../services/thirdPartyValidation';
+import { verifyReceiptAttestation } from '../services/receiptIntegrity';
 
 /**
  * 26-Month Identity Audit. Generated on-device from real receipts.
@@ -31,7 +37,7 @@ import { GOOGLE_CANCELLED } from '../firebase';
  * Also supports local IndexedDB 26-month zero-PII DPC snapshot archiving.
  */
 export const ReportView: React.FC = () => {
-  const { user, sovereignId, receipts, sessionEntries, googleAccessToken, attachGoogle, loginWithGoogle } = useSovereign();
+  const { user, sovereignId, receipts, sessionEntries, googleAccessToken, attachGoogle, loginWithGoogle, dek } = useSovereign();
   const [busy, setBusy] = useState<'DOWNLOAD' | 'DRIVE' | 'VAULT' | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +45,8 @@ export const ReportView: React.FC = () => {
   const [documentHash, setDocumentHash] = useState<string | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [vaultReports, setVaultReports] = useState<VaultReportMetadata[]>([]);
+  const [preparedModules, setPreparedModules] = useState<ArchitectPreparedModule[] | null>(null);
+  const [pendingExport, setPendingExport] = useState<'DOWNLOAD' | 'DRIVE' | null>(null);
 
   const sensitiveKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -63,7 +71,7 @@ export const ReportView: React.FC = () => {
     void refreshVault();
   }, [refreshVault]);
 
-  const build = async () => {
+  const build = async (postArchitectVerification: { runId: string; receipts: ThirdPartyValidationReceipt[] }) => {
     if (!user || !sovereignId) throw new Error('Not signed in.');
     return buildAuditPdf({
       email: user.email,
@@ -72,7 +80,81 @@ export const ReportView: React.FC = () => {
       receipts,
       sessionEntries,
       sensitiveKeys,
+      postArchitectVerification,
     });
+  };
+
+  const beginVerifiedExport = async (target: 'DOWNLOAD' | 'DRIVE') => {
+    setError(null); setStatus(null); setDriveLink(null);
+    if (!user || !sovereignId || !dek) {
+      setError('Unlock the local encryption enclave before generating a verified PDF.');
+      return;
+    }
+    setBusy(target);
+    try {
+      const latest = new Map<string, (typeof receipts)[number]>();
+      for (const receipt of receipts) {
+        const prior = latest.get(receipt.moduleId);
+        if (!prior || receipt.sealedAt > prior.sealedAt) latest.set(receipt.moduleId, receipt);
+      }
+      if (latest.size === 0) throw new Error('Seal at least one module before export.');
+      const prepared: ArchitectPreparedModule[] = [];
+      for (const receipt of latest.values()) {
+        if (receipt.attestation && !(await verifyReceiptAttestation(receipt.attestation))) {
+          throw new Error(`Receipt integrity failed for ${receipt.moduleName}.`);
+        }
+        const config = MODULE_CONFIGS[receipt.moduleId];
+        if (!config) throw new Error(`No field schema is available for ${receipt.moduleName}.`);
+        const plaintext = sessionEntries[receipt.sha256Id] ?? await openEntry(receipt.ciphertext, receipt.iv, dek);
+        const safeFields = Object.fromEntries(config.dataFields
+          .filter((field) => !field.sensitive && field.type !== 'hidden')
+          .map((field) => [field.key, (plaintext[field.key] ?? '').trim()])
+          .filter(([, value]) => Boolean(value)));
+        if (!Object.keys(safeFields).length) throw new Error(`No non-sensitive fields are eligible for external validation in ${config.name}.`);
+        const processed = await processIdentityFieldsLocally(config.id, config.name, safeFields);
+        prepared.push({ moduleId: config.id, moduleName: config.name, fields: processed });
+      }
+      setPendingExport(target);
+      setPreparedModules(prepared);
+    } catch (err: any) {
+      setError(err?.message ?? 'Local Architect preparation failed. PDF export is blocked.');
+      setBusy(null);
+    }
+  };
+
+  const finishVerifiedExport = async (
+    runId: string,
+    validationReceipts: ThirdPartyValidationReceipt[],
+    _fieldsByModule: Record<string, Record<string, string>>,
+  ) => {
+    const target = pendingExport;
+    if (!target) return;
+    setError(null); setStatus(null); setDriveLink(null);
+    try {
+      if (target === 'DRIVE') {
+        let token = googleAccessToken;
+        if (!token) token = user?.method === 'GOOGLE' ? await loginWithGoogle() : await attachGoogle();
+        if (!token) throw new Error('Google did not return a Drive access token. Nothing was uploaded.');
+        const { blob, filename, documentHash: hash } = await build({ runId, receipts: validationReceipts });
+        const saved = await savePdfToGoogleDrive(blob, filename, token);
+        setDocumentHash(hash);
+        if (saved.webViewLink) setDriveLink(saved.webViewLink);
+        setStatus(`Saved to Google Drive (file ${saved.id}) after third-party verification and local receipt revalidation.`);
+      } else {
+        const { blob, filename, documentHash: hash } = await build({ runId, receipts: validationReceipts });
+        downloadPdf(blob, filename);
+        setDocumentHash(hash);
+        setStatus(`Audit downloaded: ${filename}. Provider receipts were revalidated before PDF generation.`);
+      }
+    } catch (err: any) {
+      if (err?.message === GOOGLE_CANCELLED) setError('Google sign-in was cancelled — nothing was uploaded.');
+      else if (err?.message === 'DRIVE_TOKEN_EXPIRED') setError('Your Google session token expired. Re-consent and retry.');
+      else setError(err?.message ?? 'Could not finish the verified PDF export.');
+    } finally {
+      setBusy(null);
+      setPendingExport(null);
+      setPreparedModules(null);
+    }
   };
 
   const buildDpcSnapshotJson = () => {
@@ -110,37 +192,8 @@ export const ReportView: React.FC = () => {
     };
   };
 
-  const onDownload = async () => {
-    setError(null); setStatus(null); setDriveLink(null); setBusy('DOWNLOAD');
-    try {
-      const { blob, filename, documentHash: hash } = await build();
-      downloadPdf(blob, filename);
-      setDocumentHash(hash);
-      setStatus(`Audit downloaded: ${filename}. Keep it with your records — it is the owner copy of your sealed ledger.`);
-    } catch (err: any) {
-      setError(err?.message ?? 'Could not generate the PDF.');
-    } finally { setBusy(null); }
-  };
-
-  const onDrive = async () => {
-    setError(null); setStatus(null); setDriveLink(null); setBusy('DRIVE');
-    try {
-      let token = googleAccessToken;
-      if (!token) {
-        token = user?.method === 'GOOGLE' ? await loginWithGoogle() : await attachGoogle();
-      }
-      if (!token) throw new Error('Google did not return a Drive access token (the drive.file scope may have been declined). Nothing was uploaded — download the PDF or retry and accept the Drive permission.');
-      const { blob, filename, documentHash: hash } = await build();
-      const saved = await savePdfToGoogleDrive(blob, filename, token);
-      setDocumentHash(hash);
-      if (saved.webViewLink) setDriveLink(saved.webViewLink);
-      setStatus(`Saved to your Google Drive (file ${saved.id}). It lives in your federated Google account under your control — Agape keeps no copy of the PDF.`);
-    } catch (err: any) {
-      if (err?.message === GOOGLE_CANCELLED) setError('Google sign-in was cancelled — nothing was uploaded.');
-      else if (err?.message === 'DRIVE_TOKEN_EXPIRED') setError('Your Google session token expired. Tap "Save to Google Drive" again to re-consent, then retry.');
-      else setError(err?.message ?? 'Drive save failed. You can download the PDF instead — nothing was partially uploaded by this app.');
-    } finally { setBusy(null); }
-  };
+  const onDownload = () => void beginVerifiedExport('DOWNLOAD');
+  const onDrive = () => void beginVerifiedExport('DRIVE');
 
   const handleConfirmVaultExport = async (target: 'local' | 'drive' | 'download') => {
     setShowExportModal(false);
@@ -320,6 +373,15 @@ export const ReportView: React.FC = () => {
           authMethod={user.method}
           onConfirm={(target) => void handleConfirmVaultExport(target)}
           onCancel={() => setShowExportModal(false)}
+        />
+      )}
+      {preparedModules && (
+        <ThirdPartyValidationConsent
+          modules={preparedModules}
+          onCancel={() => { setPreparedModules(null); setPendingExport(null); setBusy(null); }}
+          onVerified={(runId, validationReceipts, fieldsByModule) => {
+            void finishVerifiedExport(runId, validationReceipts, fieldsByModule);
+          }}
         />
       )}
     </div>

@@ -110,6 +110,26 @@ export async function sealEntry(
   };
 }
 
+/** Decrypt one stored entry inside the browser enclave using the active DEK. */
+export async function openEntry(
+  ciphertextB64: string,
+  ivB64: string,
+  dek: CryptoKey,
+): Promise<Record<string, string>> {
+  const decode = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+  const plaintext = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: decode(ivB64) },
+    dek,
+    decode(ciphertextB64),
+  );
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(plaintext));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+      Object.values(parsed).some((value) => typeof value !== 'string')) {
+    throw new Error('Stored module payload has an invalid schema.');
+  }
+  return parsed as Record<string, string>;
+}
+
 /** Re-hash plaintext and compare — proves an entry matches its SHA-256 ID. */
 export async function verifyEntryHash(
   moduleId: string,

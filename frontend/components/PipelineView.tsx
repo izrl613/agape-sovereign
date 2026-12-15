@@ -4,7 +4,7 @@ import { NEON } from '../theme';
 import { useSovereign } from '../context/SovereignContext';
 import { askArchitect, checkLocalLlmStatus, type ArchitectSource, type LocalLlmStatus } from '../services/architect';
 import { verifyReceiptAttestation } from '../services/receiptIntegrity';
-import { downloadStructuredPdf, downloadTextArtifact } from '../services/localVaultService';
+import { downloadTextArtifact } from '../services/localVaultService';
 import { GlassCard, NeonButton } from './ui';
 
 interface PipelineAgentDef {
@@ -23,7 +23,8 @@ const PIPELINE_AGENTS: PipelineAgentDef[] = [
   { stage: 6, name: 'SynthesisAgent', role: 'Synthesizes executive briefing via offline local LLM / Architect AI', outputArtifact: 'executive_briefing.md' },
   { stage: 7, name: 'AuditAgent', role: 'Confirms zero-PII retention & checks for MATCH_FOUND exposures', outputArtifact: 'audit_attestation.sig' },
   { stage: 8, name: 'ReportingAgent', role: 'Compiles real sealed counts & verification ledger JSON', outputArtifact: 'workflow_report.json' },
-  { stage: 9, name: 'PDFGenerationAgent', role: 'Hands off verified ledger to 26-Month Audit PDF generator', outputArtifact: 'sovereign_report.pdf' },
+  { stage: 9, name: 'ThirdPartyApiAgent', role: 'Waits for per-provider and per-field consent; validates Architect-prepared values through the local gateway', outputArtifact: 'provider_receipts.json' },
+  { stage: 10, name: 'PDFGenerationAgent', role: 'Rechecks signed provider receipts, then creates the 26-Month Audit PDF on-device', outputArtifact: 'sovereign_report.pdf' },
 ];
 
 export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
@@ -82,11 +83,12 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
       );
       setCompletedStage(6);
 
-      // Stages 7-9: Zero-PII audit + workflow JSON assembly
+      // Stages 7-8: Zero-PII audit + workflow JSON assembly. Third-party
+      // validation and PDF stages remain pending until the user consents in Report.
       setCompletedStage(7);
       const reportPayload = {
         system: 'AGAPE SOVEREIGN ENCLAVE 2026',
-        pipeline: '9-Stage Real Receipt Orchestrator',
+        pipeline: '10-Stage Real Receipt Orchestrator',
         generatedAt: new Date().toISOString(),
         sovereignId,
         vectorsSealed: collectedVectors.length,
@@ -109,7 +111,6 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
       };
       setCompletedStage(8);
       await new Promise((r) => setTimeout(r, 90));
-      setCompletedStage(9);
 
       setBriefing({
         text: answer.text,
@@ -129,13 +130,13 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="font-mono-tech text-[11px] tracking-[0.2em] text-[#FF7A18]">
-            ORCHESTRATOR AGENT · 9-STAGE TRANSACTIONAL PIPELINE
+            ORCHESTRATOR AGENT · 10-STAGE TRANSACTIONAL PIPELINE
           </div>
           <h1 className="font-orbitron mt-1 text-2xl font-black text-[#00D4FF]">
             SOVEREIGN DATA PIPELINE
           </h1>
           <p className="mt-1 text-sm text-[#7B9BB5]">
-            Executes real attestation verification &amp; Architect AI synthesis over your {receipts.length} sealed receipt(s).
+            Executes local attestation verification and Architect AI synthesis over {receipts.length} sealed receipt(s). Provider validation waits for your field-scoped consent before PDF export.
           </p>
         </div>
 
@@ -167,12 +168,12 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
           <div className="flex items-center gap-2.5">
             <Cpu className="h-5 w-5 text-[#00D4FF]" />
             <span className="font-orbitron text-xs font-bold tracking-wider text-[#00D4FF]">
-              9-AGENT EXECUTION SEQUENCE
+              10-AGENT EXECUTION SEQUENCE · PROVIDER AND PDF STAGES REQUIRE CONSENT
             </span>
           </div>
           <NeonButton onClick={() => void handleRunPipeline()} disabled={running} color={NEON.blue} size="sm">
             <Play className="h-3.5 w-3.5" />
-            {running ? `RUNNING STAGE ${Math.min(9, completedStage + 1)}/9...` : 'EXECUTE 9-AGENT PIPELINE'}
+              {running ? `RUNNING STAGE ${Math.min(8, completedStage + 1)}/10...` : 'RUN LOCAL PIPELINE'}
           </NeonButton>
         </div>
 
@@ -199,7 +200,7 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
               >
                 <div className="mb-1 flex items-center justify-between">
                   <span className="font-mono-tech text-[10px] text-[#7B9BB5]">
-                    STAGE 0{agent.stage}
+                    STAGE {String(agent.stage).padStart(2, '0')}
                   </span>
                   {isDone ? (
                     <CheckCircle2 className="h-4 w-4 text-[#00FF87]" />
@@ -228,44 +229,9 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
               </h2>
             </div>
             <div className="flex flex-wrap gap-2">
-              <NeonButton
-                size="sm"
-                color={NEON.green}
-                onClick={() =>
-                  void downloadStructuredPdf(
-                    `sovereign-pipeline-${Date.now()}.pdf`,
-                    'AGAPE SOVEREIGN — 9-AGENT PIPELINE BRIEFING',
-                    `Generated: ${new Date().toISOString()} · Sovereign ID: ${sovereignId ?? 'N/A'}`,
-                    [
-                      {
-                        heading: 'Execution Summary',
-                        lines: [
-                          `Synthesis Engine: ${briefing.modelUsed ?? 'On-Device Knowledge Engine'} (${briefing.source})`,
-                          `Vectors Sealed: ${collectedVectors.length}/16`,
-                          `Total Receipts: ${receipts.length}`,
-                          `Attestations Verified: ${briefing.attestationValid}/${briefing.attestationTotal}`,
-                        ],
-                      },
-                      {
-                        heading: 'Executive Briefing',
-                        lines: briefing.text.split('\n'),
-                      },
-                      {
-                        heading: 'Sealed Receipt Ledger',
-                        lines:
-                          receipts.length === 0
-                            ? ['No receipts sealed yet.']
-                            : receipts.map(
-                                (r) =>
-                                  `${r.moduleName} | ${r.verification.status} | ${r.verification.source} | SHA-256: ${r.sha256Id}`,
-                              ),
-                      },
-                    ],
-                  )
-                }
-              >
+              <NeonButton size="sm" color={NEON.green} onClick={() => onOpenReport?.()} disabled={!onOpenReport}>
                 <Download className="h-3.5 w-3.5" />
-                EXPORT PDF
+                CONSENT &amp; VERIFY BEFORE PDF
               </NeonButton>
               <NeonButton
                 size="sm"
@@ -277,7 +243,7 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
               </NeonButton>
               {onOpenReport && (
                 <NeonButton size="sm" color={NEON.orange} onClick={onOpenReport}>
-                  OPEN 26-MONTH AUDIT PDF
+                  OPEN VERIFIED AUDIT EXPORT
                 </NeonButton>
               )}
             </div>

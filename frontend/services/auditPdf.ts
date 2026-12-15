@@ -15,6 +15,7 @@
 import { ModuleReceipt } from './moduleAgents';
 import { sha256Hex } from './sha256Vault';
 import { classifyReceipt, type DiffClassification } from './classification';
+import type { ThirdPartyValidationReceipt } from './thirdPartyValidation';
 
 export interface AuditContext {
   email: string;
@@ -24,6 +25,10 @@ export interface AuditContext {
   /** Session plaintext (never persisted) — sensitive fields are masked here. */
   sessionEntries: Record<string, Record<string, string>>;
   sensitiveKeys: Set<string>;
+  postArchitectVerification: {
+    runId: string;
+    receipts: ThirdPartyValidationReceipt[];
+  };
 }
 
 export const AUDIT_MONTHS = 26;
@@ -43,6 +48,10 @@ export function checkpointSchedule(start = new Date()): Date[] {
 }
 
 export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; filename: string; documentHash: string }> {
+  if (!ctx.postArchitectVerification.runId || ctx.postArchitectVerification.receipts.length === 0 ||
+      ctx.postArchitectVerification.receipts.some((r) => r.runId !== ctx.postArchitectVerification.runId || r.status !== 'verified')) {
+    throw new Error('A verified post-Architect provider receipt is required before PDF generation.');
+  }
   const start = new Date();
   const expiry = auditExpiry(start);
   const { jsPDF } = await import('jspdf'); // lazy: keeps the PDF engine out of the initial bundle
@@ -70,7 +79,7 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   doc.setTextColor(255, 255, 255); doc.setFontSize(13);
   doc.text('26-Month Identity Audit — Digital Identity Federated Footprint', M, 72);
   doc.setFontSize(9); doc.setTextColor(0, 255, 135);
-  doc.text('ZERO-KNOWLEDGE · SHA-256 SEALED · GENERATED ON-DEVICE', M, 90);
+  doc.text('CLIENT-ENCRYPTED · CONSENTED PROVIDER CHECKS · GENERATED ON-DEVICE', M, 90);
   doc.setTextColor(30, 30, 30);
   y = 140;
 
@@ -111,6 +120,18 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
     y += 6;
   }
   rule();
+  line('POST-ARCHITECT THIRD-PARTY VALIDATION', 12, true);
+  line('The local Architect prepared selected fields. The user approved each provider, purpose, and field set. Selected values were sent to the named providers in plaintext over HTTPS; only field names, status, checks, and signed receipt metadata are included here. The local HMAC authenticates the gateway receipt, not the provider’s truthfulness.');
+  for (const receipt of ctx.postArchitectVerification.receipts) {
+    line(`${receipt.moduleId} — ${receipt.providerLabel} (${receipt.providerId}) — ${receipt.status}`, 10, true);
+    line(`Privacy policy: ${receipt.privacyPolicyUrl}`);
+    line(`Retention disclosed: ${receipt.dataRetention}`);
+    line(`Purpose: ${receipt.purpose}`);
+    line(`Fields consented: ${receipt.fields.join(', ')}`);
+    line(`Checks: ${receipt.checks.join(', ') || 'Provider returned no mapped checks'}`);
+    line(`Keyed input commitment: ${receipt.inputCommitment} · Gateway HMAC: ${receipt.signature}`, 8);
+  }
+  rule();
 
   line('26-MONTH RE-VERIFICATION SCHEDULE', 12, true);
   line('Re-run each module agent at every checkpoint. A receipt older than 26 months must be treated as stale and the audit regenerated.');
@@ -120,9 +141,9 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   rule();
 
   const unsigned = doc.output('blob');
-  const documentHash = await sha256Hex(`${ctx.sovereignId}::${start.toISOString()}::${ctx.receipts.map((r) => r.sha256Id).join(',')}`);
+  const documentHash = await sha256Hex(`${ctx.sovereignId}::${start.toISOString()}::${ctx.receipts.map((r) => r.sha256Id).join(',')}::${ctx.postArchitectVerification.receipts.map((r) => r.signature).join(',')}`);
   line('DOCUMENT INTEGRITY', 12, true);
-  line(`Audit integrity SHA-256 (sovereign ID + open date + receipt IDs): ${documentHash}`, 8);
+  line(`Audit integrity SHA-256 (sovereign ID + open date + module receipt IDs + provider receipt signatures): ${documentHash}`, 8);
   line('Verify any entry at any time: re-enter the same values in its module — the agent recomputes the SHA-256 ID on-device and it must match this document.');
   void unsigned;
 

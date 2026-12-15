@@ -67,7 +67,10 @@ class SecureSovereignPipeline:
         user_query: str,
         user_id: str = "anonymous",
         export_type: str = "offline",  # "google_drive" or "offline"
-        enable_pdf_export: bool = True
+        enable_pdf_export: bool = True,
+        third_party_receipts: Optional[List[Dict[str, Any]]] = None,
+        third_party_verified_fields: Optional[Dict[str, Dict[str, Any]]] = None,
+        run_id: Optional[str] = None,
     ) -> SecurePipelineResult:
         """
         Run the complete secure sovereign pipeline.
@@ -77,6 +80,9 @@ class SecureSovereignPipeline:
             user_id: User identifier
             export_type: Type of export (google_drive or offline)
             enable_pdf_export: Whether to generate PDF
+            third_party_receipts: HMAC-signed provider receipts bound to the PDF run
+            third_party_verified_fields: Exact user-approved values, held locally for HMAC commitment verification
+            run_id: Optional run identifier used when the MCP provider receipts were issued
             
         Returns:
             Complete pipeline result with all security metadata
@@ -131,15 +137,23 @@ class SecureSovereignPipeline:
         if enable_pdf_export:
             print("Step 5: Generating PDF with SHA256ID Footer...")
             from .secure_pdf_generation import secure_pdf_agent
+
+            receipts = third_party_receipts or []
+            pdf_run_id = run_id or (receipts[0].get("runId") if receipts else None)
+            if not pdf_run_id:
+                raise ValueError("Third-party provider receipts are required before PDF export.")
             
             pdf_result = secure_pdf_agent.generate_secure_pdf(
-                run_id=session_sha256_id[:16],
+                run_id=pdf_run_id,
                 briefing="Sovereign Identity Analysis Complete",
                 mapped_fields={},
                 validation_warnings=[],
                 validation_errors=[],
                 user_id=user_id,
-                sha256_id=session_sha256_id
+                sha256_id=session_sha256_id,
+                third_party_receipts=receipts,
+                third_party_verified_fields=third_party_verified_fields,
+                require_third_party_validation=True,
             )
             pdf_path = pdf_result["pdf_path"]
             print(f"✅ PDF Generated: {pdf_path}")

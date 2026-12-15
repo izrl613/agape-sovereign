@@ -1,0 +1,28 @@
+name: MCP Servers
+
+# Daily automation: verify the remote MCP endpoints configured in
+# .mcp.json / opencode.json (github, google-drive, sentry).
+# Local stdio servers (playwright, sequential-thinking) are started
+# on demand via npx and are not probed here.
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-endpoints:
+    name: Remote MCP endpoint check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Probe remote MCP endpoints
+        run: node scripts/check-mcp-endpoints.mjs

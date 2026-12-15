@@ -1,7 +1,7 @@
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Union
+from typing import Dict, List, Optional, Union
 
 from agents.audit import AuditAgent
 from agents.data_mapper import DataMapper
@@ -40,7 +40,26 @@ class OrchestratorAgent:
         # PDFGenerationAgent output_dir will be overridden per-run using output_dir
         self._pdf_agent_cls = PDFGenerationAgent
 
-    def run(self, plan_source: Union[str, Path], enable_export: bool = False) -> Dict[str, object]:
+    def run(
+        self,
+        plan_source: Union[str, Path],
+        enable_export: bool = False,
+        third_party_receipts: Optional[list] = None,
+        third_party_verified_fields: Optional[Dict[str, Dict[str, object]]] = None,
+        require_third_party_validation: bool = True,
+        run_id: Optional[str] = None,
+    ) -> Dict[str, object]:
+        import hashlib, time
+        run_id = run_id or hashlib.sha256(f"{plan_source}{time.time()}".encode()).hexdigest()
+        if third_party_receipts or require_third_party_validation:
+            from agents.pdf_generation_agent import validate_third_party_receipts
+            validate_third_party_receipts(
+                third_party_receipts or [],
+                run_id=run_id,
+                required=require_third_party_validation,
+                verified_fields=third_party_verified_fields,
+            )
+
         ingestion = self._run_agent_step([], "ingestion", lambda: self.ingestion_agent.run(plan_source))
         plan_text = ingestion["text"]
         steps = []
@@ -78,8 +97,6 @@ class OrchestratorAgent:
         execution_summary = self._run_agent_step(steps, "reporting", lambda: self.reporting_agent.run(plan_text, extraction, audit))
 
         # ── Stage 7: PDFGenerationAgent — sovereign report PDF ───────────────
-        import hashlib, time
-        run_id = hashlib.sha256(f"{plan_source}{time.time()}".encode()).hexdigest()
         pdf_agent = self._pdf_agent_cls(output_dir=str(self.output_dir))
         pdf_path = self._run_agent_step(
             steps, "pdf_generation",
@@ -89,6 +106,9 @@ class OrchestratorAgent:
                 mapped_fields=validation.normalized if hasattr(validation, "normalized") else {},
                 validation_warnings=validation.warnings if hasattr(validation, "warnings") else [],
                 validation_errors=validation.errors if hasattr(validation, "errors") else [],
+                third_party_receipts=third_party_receipts,
+                third_party_verified_fields=third_party_verified_fields,
+                require_third_party_validation=require_third_party_validation,
             ),
         )
 
@@ -112,6 +132,7 @@ class OrchestratorAgent:
                 "warnings": validation.warnings if hasattr(validation, "warnings") else [],
                 "errors": validation.errors if hasattr(validation, "errors") else [],
             },
+            "third_party_validation": third_party_receipts or [],
             "executive_briefing": briefing,
             "audit": audit,
             "execution_summary": execution_summary,

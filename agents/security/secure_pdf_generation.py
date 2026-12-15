@@ -47,7 +47,10 @@ class SecurityEnhancedPDFGenerationAgent:
         llm_model: str = "lmstudio:qwen3.5-9b-sushi-coder-rl-mlx",
         title: str = "Agape Sovereign — Identity Pipeline Report",
         user_id: str = "anonymous",
-        sha256_id: Optional[str] = None
+        sha256_id: Optional[str] = None,
+        third_party_receipts: Optional[list] = None,
+        third_party_verified_fields: Optional[Dict[str, Dict[str, Any]]] = None,
+        require_third_party_validation: bool = True,
     ) -> Dict[str, Any]:
         """
         Generate security-enhanced PDF with SHA256ID footer and metadata.
@@ -85,7 +88,10 @@ class SecurityEnhancedPDFGenerationAgent:
             validation_warnings=validation_warnings,
             validation_errors=validation_errors,
             llm_model=llm_model,
-            title=title
+            title=title,
+            third_party_receipts=third_party_receipts,
+            third_party_verified_fields=third_party_verified_fields,
+            require_third_party_validation=require_third_party_validation,
         )
         
         # Generate security metadata

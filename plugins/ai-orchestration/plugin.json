@@ -1,0 +1,16 @@
+{
+  "id": "ai-orchestration",
+  "name": "AI Orchestration",
+  "version": "1.0.0",
+  "description": "AI layer configuration (Gemini models, RPM cap) and zero-knowledge AI policy.",
+  "entry": "./index.ts",
+  "capabilities": [
+    "ai.config",
+    "ai.policy"
+  ],
+  "security": {
+    "zeroKnowledge": true,
+    "handlesPii": false,
+    "requiresSecrets": false
+  }
+}

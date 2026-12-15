@@ -1,0 +1,16 @@
+{
+  "id": "reporting",
+  "name": "Reporting",
+  "version": "1.0.0",
+  "description": "Compliance posture (ECRA/GDPR/CCPA, retention, SHA-256 report integrity) and envelope parameters.",
+  "entry": "./index.ts",
+  "capabilities": [
+    "reporting.policy",
+    "reporting.params"
+  ],
+  "security": {
+    "zeroKnowledge": true,
+    "handlesPii": false,
+    "requiresSecrets": false
+  }
+}

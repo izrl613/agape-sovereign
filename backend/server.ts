@@ -4,7 +4,6 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import { passkeyHandler } from './auth/passkey-handler';
 import { architectAI } from './core/architect-ai';
-import { getAgentForModule } from '../agents/agent-registry';
 import { OAuthService } from './services/oauth-service';
 
 dotenv.config();
@@ -98,18 +97,14 @@ app.get('/api/auth/google/callback', async (req, res, next) => {
 });
 
 // --- IDENTITY VECTOR ENDPOINTS ---
-app.post('/api/vector/collect', async (req, res, next) => {
-  try {
-    const { userId, moduleId, data } = req.body;
-    if (!userId || !moduleId || !Array.isArray(data)) {
-      throw new Error('Invalid request: userId, moduleId, and data (array) are required');
-    }
-    const agent = getAgentForModule(moduleId);
-    const result = await agent.processUserVector(userId, data);
-    res.json(result);
-  } catch (e: any) {
-    next(e);
-  }
+app.post('/api/vector/collect', (_req, res) => {
+  // Legacy server-side route accepted vector values directly. Third-party
+  // verification now runs only through the loopback local Architect MCP agent.
+  res.status(410).json({
+    success: false,
+    code: 'LOCAL_ARCHITECT_MCP_REQUIRED',
+    message: 'Vector provider verification is available only through the local Architect MCP provider gateway.',
+  });
 });
 
 // --- ARCHITECT AI ENDPOINTS ---
