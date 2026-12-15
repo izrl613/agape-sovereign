@@ -73,9 +73,12 @@ export const identityVectorsPlugin: SovereignPlugin = {
       if (vectorKey !== undefined && (typeof vectorKey !== 'string' || vectorKey.length === 0)) {
         throw new Error('vectors.thirdPartyApis: "vector" must be a non-empty string');
       }
-      return vectorKey !== undefined
-        ? findVectorThirdPartyApis(vectorKey)
-        : listVectorThirdPartyApis();
+      if (vectorKey !== undefined) {
+        const result = findVectorThirdPartyApis(vectorKey);
+        if (!result) throw new Error(`vectors.thirdPartyApis: unknown vector "${vectorKey}"`);
+        return result;
+      }
+      return listVectorThirdPartyApis();
     });
 
     context.registerTool('vectors.score', (args) => {

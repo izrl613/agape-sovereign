@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, signInAnonymously, signOut } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 import { getPerformance } from 'firebase/performance';
 import { getAnalytics, isSupported as isAnalyticsSupported, logEvent } from 'firebase/analytics';
 
@@ -16,6 +17,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const storage = getStorage(app);
 export const perf = typeof window !== 'undefined' ? getPerformance(app) : null;
 
 export const analyticsPromise =
@@ -32,4 +34,12 @@ export const logWebException = async (description: string, fatal = false) => {
 export const loginWithGoogle = async () => {
   console.log('Google login triggered');
   return { success: true };
+};
+
+export const loginAnonymously = async () => {
+  return signInAnonymously(auth);
+};
+
+export const logout = async () => {
+  return signOut(auth);
 };

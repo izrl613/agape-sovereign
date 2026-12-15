@@ -20,7 +20,7 @@ authenticated transport is supplied.
 
 | Surface | What it gives you |
 |---------|-------------------|
-| Plugin tools (`vectors.*`, `automation.*`) | Vector registry, probe discovery, scoring, orchestrated scans |
+| Plugin tools (`vectors.*`, `automation.*`) | Vector registry, probe discovery, scoring, third-party verification API mapping, orchestrated scans |
 | MCP server `sovereign-automation` | `list_identity_vectors`, `verify_receipt`, `verify_envelope_metadata`, `get_remediation_plan` |
 | CLI | `node scripts/run-secure-scan.ts` (full synthetic scan + tamper checks) |
 | Verification | `node scripts/verify-plugins.ts` (plugin registry + contract enforcement) |
@@ -46,7 +46,7 @@ node scripts/run-secure-scan.ts
 node scripts/verify-plugins.ts
 
 # Vector registry via plugin tool
-#   vectors.list / vectors.get / vectors.probes / vectors.score
+#   vectors.list / vectors.get / vectors.probes / vectors.thirdPartyApis / vectors.score
 # Orchestrated scan via plugin tool
 #   automation.runScan (requires passkeySecret + recoverySecret)
 ```

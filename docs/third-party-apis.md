@@ -45,3 +45,48 @@ a JSON-RPC `initialize` request. The probe script is
   `api_key`, `secret`, `mnemonic`, or `seed`.
 - Local stdio servers (playwright, sequential-thinking) are dev-only tools
   and never receive identity data.
+
+## Per-vector third-party verification integration
+
+The canonical 16-vector registry names logical sources; the third-party
+verification registry (`agents/secure/thirdPartyApis.ts`) maps each
+source to a public verification API (`integrated`) or marks it
+`planned` (no public verification API yet).
+
+| Vector | Source | API | Status | Endpoint |
+|---|---|---|---|---|
+| V-01 | HIBP | Have I Been Pwned | integrated | https://haveibeenpwned.com/API/v3 |
+| V-01 | Dehashed | DeHashed | integrated | https://api.dehashed.com |
+| V-01 | XposedOrNot | XposedOrNot | planned | - |
+| V-02 | OSINT | OSINT | planned | - |
+| V-02 | Meta Graph | Meta Graph API | integrated | https://graph.facebook.com |
+| V-02 | X API | X API | integrated | https://api.x.com |
+| V-03 | Local Storage | Local Storage | planned | - |
+| V-04 | WebAuthn | WebAuthn / FIDO2 | planned | - |
+| V-04 | FileVault | FileVault | planned | - |
+| V-04 | BitLocker | BitLocker | planned | - |
+| V-05 | Tor indices | Tor Project Metrics | integrated | https://metrics.torproject.org |
+| V-05 | Telegram leak channels | Telegram leak channels | planned | - |
+| V-06 | Optery | Optery | planned | - |
+| V-06 | Spokeo | Spokeo | planned | - |
+| V-06 | Whitepages | Whitepages | planned | - |
+| V-07 | STUN | Public STUN | integrated | https://stun.ripe.fr |
+| V-07 | DoH | DNS-over-HTTPS (Cloudflare) | integrated | https://1.1.1.1/dns-query |
+| V-08 | Google Drive | Google Drive API | integrated | https://www.googleapis.com/drive |
+| V-08 | Dropbox | Dropbox API | integrated | https://api.dropboxapi.com |
+| V-08 | iCloud | iCloud | planned | - |
+| V-09 | PimEyes | PimEyes | integrated | https://pimeyes.com |
+| V-09 | Secure Enclave | Secure Enclave | planned | - |
+| V-10 | Etherscan | Etherscan | integrated | https://api.etherscan.io |
+| V-10 | Revoke.cash | Revoke.cash | integrated | https://revoke.cash |
+| V-11 | mDNS | mDNS | planned | - |
+| V-11 | UPnP | UPnP | planned | - |
+| V-12 | ExifTool | ExifTool | planned | - |
+| V-13 | OS Kernel | OS Kernel | planned | - |
+| V-14 | SPI Flash | SPI Flash | planned | - |
+| V-14 | Secure Boot | Secure Boot | planned | - |
+| V-15 | Equifax | Equifax | planned | - |
+| V-15 | Experian | Experian | planned | - |
+| V-15 | TransUnion | TransUnion | planned | - |
+| V-16 | Optery | Optery | planned | - |
+| V-16 | Data Brokers | Data Brokers | planned | - |
