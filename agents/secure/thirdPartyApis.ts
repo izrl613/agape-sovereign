@@ -39,8 +39,8 @@ export const THIRD_PARTY_VERIFICATION_APIS: Readonly<Record<string, ThirdPartyAp
     status: 'integrated',
     privacySecurity: 'Breach lookup only; use identifier hashes, never raw PII.',
   },
-  DeHashed: {
-    id: 'DeHashed',
+  Dehashed: {
+    id: 'Dehashed',
     name: 'DeHashed',
     endpoint: 'https://api.dehashed.com',
     auth: 'api-key',
