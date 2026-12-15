@@ -11,3 +11,4 @@ export * from './vectors.ts';
 export * from './probes.ts';
 export * from './remediation.ts';
 export * from './orchestrator.ts';
+export * from './thirdPartyApis.ts';

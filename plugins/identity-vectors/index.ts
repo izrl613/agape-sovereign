@@ -17,6 +17,10 @@ import {
 } from '../../agents/secure/vectors.ts';
 import { listProbes, type ProbeFinding } from '../../agents/secure/probes.ts';
 import { scoreFindings } from '../../agents/secure/orchestrator.ts';
+import {
+  listVectorThirdPartyApis,
+  findVectorThirdPartyApis,
+} from '../../agents/secure/thirdPartyApis.ts';
 
 export const identityVectorsPlugin: SovereignPlugin = {
   manifest: {
@@ -26,7 +30,13 @@ export const identityVectorsPlugin: SovereignPlugin = {
     description:
       'Canonical 16-vector registry, probe discovery, and finding scoring.',
     entry: './index.ts',
-    capabilities: ['vectors.list', 'vectors.get', 'vectors.probes', 'vectors.score'],
+    capabilities: [
+      'vectors.list',
+      'vectors.get',
+      'vectors.probes',
+      'vectors.score',
+      'vectors.thirdPartyApis',
+    ],
     security: {
       zeroKnowledge: true,
       handlesPii: false,
@@ -57,6 +67,16 @@ export const identityVectorsPlugin: SovereignPlugin = {
         description: probe.description,
       })),
     );
+
+    context.registerTool('vectors.thirdPartyApis', (args) => {
+      const vectorKey = args.vector;
+      if (vectorKey !== undefined && (typeof vectorKey !== 'string' || vectorKey.length === 0)) {
+        throw new Error('vectors.thirdPartyApis: "vector" must be a non-empty string');
+      }
+      return vectorKey !== undefined
+        ? findVectorThirdPartyApis(vectorKey)
+        : listVectorThirdPartyApis();
+    });
 
     context.registerTool('vectors.score', (args) => {
       const findings = args.findings;
