@@ -8,7 +8,8 @@
     "vectors.list",
     "vectors.get",
     "vectors.probes",
-    "vectors.score"
+    "vectors.score",
+    "vectors.thirdPartyApis"
   ],
   "security": {
     "zeroKnowledge": true,
