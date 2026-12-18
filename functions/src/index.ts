@@ -33,3 +33,5 @@ export {architectApi} from "./architect-ai";
 //   logger.info("Hello logs!", {structuredData: true});
 //   response.send("Hello from Firebase!");
 // });
+
+export {autonomousEngineeringSync} from "./engineering-sync";
