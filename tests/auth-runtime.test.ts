@@ -476,9 +476,11 @@ describe('Runtime Auth Protocol & Security Verification', () => {
     expect(await verifyEntryHash('V-01', entry, sealed.sha256Id)).toBe(true);
     expect(await verifyEntryHash('V-01', { email: 'tampered@evil.com', domain: 'sovereign.nyc' }, sealed.sha256Id)).toBe(false);
 
+    // Opaque session SHA256ID: stable per account scope, independent of email
+    // casing, and uppercase hex (browser localStorage absent under Node).
     const id1 = await sovereignIdFor('uid-1', 'User@Sovereign.nyc', 'PASSKEY');
     const id2 = await sovereignIdFor('uid-1', 'user@sovereign.nyc', 'PASSKEY');
     expect(id1).toBe(id2);
-    expect(id1).toMatch(/^[a-f0-9]{64}$/);
+    expect(id1).toMatch(/^[A-F0-9]{64}$/);
   }, 20_000);
 });

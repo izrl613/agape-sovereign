@@ -380,6 +380,11 @@ export async function unwrapDEKFromRecoveryCode(recoveryCodeB64: string, recover
  *
  * This is a pseudonymous reference, not an identity proof or content hash.
  */
+// Fallback for non-browser contexts (tests, SSR) where localStorage is absent.
+// Keeps the opaque session ID stable for the lifetime of the process instead of
+// regenerating a new nonce on every call.
+const sha256IdNonceFallback = new Map<string, string>();
+
 export async function sha256IdFor(namespace: string, accountScope: string): Promise<string> {
   if (!/^[a-z0-9:_-]{1,80}$/i.test(namespace)) throw new Error('Invalid SHA256ID namespace.');
   if (!accountScope) throw new Error('An account scope is required for SHA256ID.');
@@ -389,10 +394,12 @@ export async function sha256IdFor(namespace: string, accountScope: string): Prom
   const scopeKey = await sha256Hex(`agape-sha256id-scope-v1::${accountScope}`);
   const storageKey = `agape-sha256id-v1::${scopeKey}::${namespace}`;
   let nonce: string | null = null;
-  try { nonce = globalThis.localStorage.getItem(storageKey); } catch { /* private mode: ephemeral ID */ }
+  try { nonce = globalThis.localStorage?.getItem(storageKey) ?? null; } catch { /* private mode: ephemeral ID */ }
+  nonce ??= sha256IdNonceFallback.get(storageKey) ?? null;
   if (!nonce) {
     nonce = b64(crypto.getRandomValues(new Uint8Array(32)));
-    try { globalThis.localStorage.setItem(storageKey, nonce); } catch { /* ephemeral ID remains valid for this render */ }
+    sha256IdNonceFallback.set(storageKey, nonce);
+    try { globalThis.localStorage?.setItem(storageKey, nonce); } catch { /* ephemeral ID remains valid for this render */ }
   }
   return sha256Hex(`AGAPE-SOVEREIGN|SHA256ID|v1|${namespace}|${nonce}`).then((id) => id.toUpperCase());
 }

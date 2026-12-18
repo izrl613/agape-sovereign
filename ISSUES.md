@@ -2,7 +2,7 @@
 
 > **Agape Sovereign Enclave 2026**
 > Active Issue Status & Bug/Feature/Vulnerability Tracking
-> Last Synced: 2026-12-10
+> Last Synced: 2026-12-18
 
 ---
 
@@ -10,6 +10,12 @@
 
 - **Phase 4 Hardening**: Completed Nov 3, 2026 (Passed zero-knowledge cryptographic & memory sanitization audit).
 - **Phase 5 Production Rollout**: Active in-progress (DIFF engine integration, Zero-Grey UI, 15 RPM Quota Guard).
+
+---
+
+## ✅ Resolved 2026-12-18
+
+- **Opaque SHA256ID regression**: `sha256IdFor` regenerated its nonce on every call outside a browser; added an in-process fallback and updated the stale test to the uppercase opaque-ID contract. All gates green.
 
 ---
 

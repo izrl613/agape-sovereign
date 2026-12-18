@@ -51,6 +51,7 @@
 
 > Historical reporting baseline only. The project initiation date remains 2025-12-20 as recorded above. All source commit, issue, milestone and deployment timestamps must remain unchanged.
 
+- [x] **Opaque SHA256ID test alignment (2026-12-18)**: stable per-scope nonce in non-browser contexts; test updated to the uppercase opaque-ID contract. Lint, typecheck, 22 tests and both builds pass.
 - [ ] **P0 — Production Trust Boundary**: Re-validate passkey/admin/session authorization, Firebase rules, App Check, CSRF, quota enforcement and secret rotation with current test evidence.
 - [ ] **P1 — Cryptographic & AI Assurance**: Independent review of envelope crypto/DEK lifecycle/SHA256ID, local Qwen-only boundary, provider consent receipts and PDF integrity.
 - [ ] **P1 — CI/CD Supply Chain**: Pin GitHub Actions, make high/critical dependency findings blocking, validate deployment provenance and rollback.

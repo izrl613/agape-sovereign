@@ -1,7 +1,7 @@
 # Agape Sovereign — Full Journey Changelog
 
 > _From Project Genesis to v2.0 — every commit, issue, and milestone documented._
-> _Repo created: 2026-04-20 · Last updated: 2026-12-13_
+> _Repo created: 2026-04-20 · Last updated: 2026-12-18_
 
 ---
 
@@ -15,6 +15,7 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-18 | `fix` | Opaque SHA256ID stability in non-browser contexts (in-process nonce fallback) and stale test updated to uppercase opaque-ID contract; lint, typecheck, 22 tests and both builds pass |
 | 2026-12-13 | `docs` | Automation flow update: removed duplicate one-shot "Daily codebase integrity security review", fixed Weekly codebase integrity security review (removed stray expiry), converted Project phase workflow to daily cron, added "Daily code review" (CodeRabbit-style) and "Autonomous task" (Devin-style) automations |
 | 2026-12-13 | `ops` | CodeRabbit/Devin feature parity: added Weekly code review (cron `0 3 * * 1`), On-demand code review, and Self-review (one-shot at triggers) automations |
 | 2026-12-14 | `fix` | Raise per-test timeout to 20s for heavy PBKDF2 (210k iteration) DEK wrap/receipt tests in tests/auth-runtime.test.ts and tests/module-receipt.test.ts |

@@ -324,5 +324,28 @@
 
 ---
 
+## [2026-12-18] Opaque SHA256ID Test Alignment
+
+### Fixed
+- **`sha256IdFor` stability** (`frontend/services/sha256Vault.ts`): added an in-process nonce fallback for non-browser contexts (Node tests / SSR). The opaque session SHA256ID no longer changes on every call when `localStorage` is unavailable.
+- **Stale assertion updated** (`tests/auth-runtime.test.ts`): the SHA256ID test now expects the documented uppercase hex opaque ID instead of the old lower-case deterministic email hash, and asserts email-case independence.
+
+### Context
+- Local branch was 27 commits behind `origin/main`; unrelated local WIP was preserved in a stash and the branch was fast-forwarded to `e528ac1b2` before making these changes.
+
+### Verified
+- `npm run lint` — PASS
+- `npm run typecheck` — PASS
+- `npm test` — 4 files / 22 tests PASS
+- `npm --prefix functions run build` — PASS
+- `npm run build` (frontend) — PASS
+
+### Still Open
+- Rotate `GEMINI_API_KEY` / `PASSKEY_COOKIE_SIGNING_KEY` exposed in public history (no history rewrite performed).
+- App Check fail-closed (`RECAPTCHA_ENABLED=true`) and anonymous auth disablement remain owner decisions.
+- Pin `@master` Actions, resolve dependency advisories, clean debug logs/worktrees/duplicates.
+
+---
+
 _This CHANGELOG is auto-maintained. Updates are committed as part of the daily autonomous compliance workflow._
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-18_
