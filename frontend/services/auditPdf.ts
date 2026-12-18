@@ -20,7 +20,8 @@ import type { ThirdPartyValidationReceipt } from './thirdPartyValidation';
 export interface AuditContext {
   email: string;
   method: string;
-  sovereignId: string;
+  sovereignId: string; // internal session binding; never displayed as the public SHA256ID
+  sha256Id: string;
   receipts: ModuleReceipt[];
   /** Session plaintext (never persisted) — sensitive fields are masked here. */
   sessionEntries: Record<string, Record<string, string>>;
@@ -84,7 +85,7 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   y = 140;
 
   line('AUDIT IDENTITY', 12, true);
-  line(`Sovereign SHA-256 ID: ${ctx.sovereignId}`);
+  line(`SHA256ID: ${ctx.sha256Id}`);
   line(`Account: ${ctx.email || '(anonymous guest — no email on file)'} · Login method: ${ctx.method}`);
   line(`Audit opened: ${start.toISOString()} · Expires (26 months): ${expiry.toISOString().slice(0, 10)}`);
   line(`Modules sealed: ${new Set(ctx.receipts.map((r) => r.moduleId)).size} of 16 · Total sealed entries: ${ctx.receipts.length}`);
@@ -141,11 +142,25 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   rule();
 
   const unsigned = doc.output('blob');
-  const documentHash = await sha256Hex(`${ctx.sovereignId}::${start.toISOString()}::${ctx.receipts.map((r) => r.sha256Id).join(',')}::${ctx.postArchitectVerification.receipts.map((r) => r.signature).join(',')}`);
+  const documentHash = await sha256Hex(`${ctx.sha256Id}::${start.toISOString()}::${ctx.receipts.map((r) => r.sha256Id).join(',')}::${ctx.postArchitectVerification.receipts.map((r) => r.signature).join(',')}`);
   line('DOCUMENT INTEGRITY', 12, true);
   line(`Audit integrity SHA-256 (sovereign ID + open date + module receipt IDs + provider receipt signatures): ${documentHash}`, 8);
   line('Verify any entry at any time: re-enter the same values in its module — the agent recomputes the SHA-256 ID on-device and it must match this document.');
   void unsigned;
+
+  // Stamp the same opaque report SHA256ID, centered on every page (including overflow pages).
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(0, 160, 205);
+    doc.text(`SHA256ID · ${ctx.sha256Id}`, W / 2, 816, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(115, 130, 150);
+    doc.text(`AGAPE SOVEREIGN AI · PAGE ${page} OF ${pageCount}`, W / 2, 829, { align: 'center' });
+  }
 
   const filename = `agape-sovereign-26-month-identity-audit-${start.toISOString().slice(0, 10)}.pdf`;
   return { blob: doc.output('blob'), filename, documentHash };

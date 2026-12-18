@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Shield, Lock, ArrowRight, X } from 'lucide-react';
 import { NEON, GRADIENT, FONTS } from '../theme';
 import { ModuleConfig } from '../module-config';
-import { sha256Hex } from '../services/sha256Vault';
+import { sha256IdFor } from '../services/sha256Vault';
+import { useSovereign } from '../context/SovereignContext';
 
 interface ModuleSplashProps {
   module: ModuleConfig;
@@ -17,6 +18,7 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
   onEnter,
   onClose,
 }) => {
+  const { user } = useSovereign();
   const [vectorHash, setVectorHash] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -24,15 +26,15 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
   useEffect(() => {
     let active = true;
     const compute = async () => {
-      const seed = `${sovereignId || 'guest-session'}::vector::${module.id}::enclave-2026`;
-      const hash = await sha256Hex(seed);
+      if (!user?.id) { if (active) setVectorHash(''); return; }
+      const hash = await sha256IdFor(`module:${module.id}`, user.id);
       if (active) setVectorHash(hash);
     };
     compute();
     return () => {
       active = false;
     };
-  }, [module.id, sovereignId]);
+  }, [module.id, user?.id]);
 
   useEffect(() => {
     const start = Date.now();
@@ -251,6 +253,10 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
               transition: 'width 0.1s linear',
             }}
           />
+        </div>
+
+        <div style={{ borderTop: '1px solid rgba(0,212,255,0.2)', paddingTop: 12, marginTop: 18, marginBottom: 18, textAlign: 'center', fontFamily: FONTS.mono, fontSize: '0.62rem', color: NEON.blue, letterSpacing: '0.12em' }}>
+          SHA256ID · {vectorHash ? `${vectorHash.slice(0, 8)} · ${vectorHash.slice(8, 16)} · ${vectorHash.slice(16, 24)} · ${vectorHash.slice(24, 32)}` : 'GENERATING SECURE REFERENCE'}
         </div>
 
         {/* Action Button */}

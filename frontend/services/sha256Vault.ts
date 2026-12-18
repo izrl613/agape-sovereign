@@ -334,3 +334,29 @@ export async function unwrapDEKFromRecoveryCode(recoveryCodeB64: string, recover
     ['encrypt', 'decrypt']
   );
 }
+
+
+/**
+ * Opaque SHA256ID for UI and document correlation.
+ * A random 256-bit nonce is generated locally and scoped by account + purpose.
+ * The nonce and account scope never leave this browser; the displayed digest
+ * contains no email, Firebase UID, password, or module plaintext.
+ *
+ * This is a pseudonymous reference, not an identity proof or content hash.
+ */
+export async function sha256IdFor(namespace: string, accountScope: string): Promise<string> {
+  if (!/^[a-z0-9:_-]{1,80}$/i.test(namespace)) throw new Error('Invalid SHA256ID namespace.');
+  if (!accountScope) throw new Error('An account scope is required for SHA256ID.');
+  if (!globalThis.crypto?.subtle || !globalThis.crypto?.getRandomValues) {
+    throw new Error('Web Crypto is unavailable; SHA256ID generation is disabled.');
+  }
+  const scopeKey = await sha256Hex(`agape-sha256id-scope-v1::${accountScope}`);
+  const storageKey = `agape-sha256id-v1::${scopeKey}::${namespace}`;
+  let nonce: string | null = null;
+  try { nonce = globalThis.localStorage.getItem(storageKey); } catch { /* private mode: ephemeral ID */ }
+  if (!nonce) {
+    nonce = b64(crypto.getRandomValues(new Uint8Array(32)));
+    try { globalThis.localStorage.setItem(storageKey, nonce); } catch { /* ephemeral ID remains valid for this render */ }
+  }
+  return sha256Hex(`AGAPE-SOVEREIGN|SHA256ID|v1|${namespace}|${nonce}`).then((id) => id.toUpperCase());
+}

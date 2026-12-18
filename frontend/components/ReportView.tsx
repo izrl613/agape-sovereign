@@ -23,7 +23,7 @@ import { Sha256Badge } from './Sha256Badge';
 import { SaveExportWarningModal } from './SaveExportWarningModal';
 import { classifyReceipt } from '../services/classification';
 import { GOOGLE_CANCELLED } from '../firebase';
-import { openEntry } from '../services/sha256Vault';
+import { openEntry, sha256IdFor } from '../services/sha256Vault';
 import { processIdentityFieldsLocally } from '../services/architect';
 import type { ArchitectPreparedModule } from './ThirdPartyValidationConsent';
 import { ThirdPartyValidationConsent } from './ThirdPartyValidationConsent';
@@ -77,6 +77,7 @@ export const ReportView: React.FC = () => {
       email: user.email,
       method: user.method,
       sovereignId,
+      sha256Id: await sha256IdFor('report:pdf', user.id),
       receipts,
       sessionEntries,
       sensitiveKeys,
