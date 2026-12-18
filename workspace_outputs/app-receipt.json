@@ -5,12 +5,12 @@
     "subject": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "moduleId": "health",
     "vector": "health",
-    "issuedAt": "2026-12-15T03:33:33.376Z",
-    "digest": "0702f09233fa8698979351cc54fbffbba1b3b0285d79f0666002aaafe456e416"
+    "issuedAt": "2026-12-18T12:34:00.374Z",
+    "digest": "e1bc8a2bfeca0a0fe02e5db07054732a73217b5aa59592ebf556bb81baad628a"
   },
   "body": {
     "sha256Id": "9d49a750534d7c693c2a9c4c181dcab8a3c08d56c1f05c911cd9649699dc53ff",
-    "sealedAt": "2026-12-15T03:33:33.376Z",
+    "sealedAt": "2026-12-18T12:34:00.374Z",
     "verificationStatus": "SELF_ATTESTED",
     "fieldKeys": [
       "provider",
