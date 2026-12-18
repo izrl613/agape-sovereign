@@ -421,7 +421,6 @@ app.use(
         origin.startsWith("https://localhost:") ||
         origin.startsWith("http://127.0.0.1:") ||
         origin.startsWith("http://10.0.2.2:") ||
-        origin === "null" || // file:// in some browsers
         origin === "https://sovereign.nyc" ||
         origin === "https://www.sovereign.nyc" ||
         origin === "https://agape-sovereign.web.app" ||
