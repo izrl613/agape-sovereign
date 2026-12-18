@@ -121,7 +121,7 @@ const AppContent: React.FC = () => {
         {user.isAdmin && (
           <AdminPortal open={showAdmin} onClose={() => setShowAdmin(false)} onOpenAlpha={() => navigate('ALPHA')} />
         )}
-        <ProfilePanel open={showProfile} onClose={() => { setShowProfile(false); void clearSession(); navigate('HOME'); }} onOpenAlpha={() => navigate('ALPHA')} />}
+        <ProfilePanel open={showProfile} onClose={() => { setShowProfile(false); void clearSession(); navigate('HOME'); }} onOpenAlpha={() => navigate('ALPHA')} />
       </Suspense>
     </div>
   );
