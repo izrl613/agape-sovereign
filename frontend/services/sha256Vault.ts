@@ -23,8 +23,9 @@ export async function sha256Hex(data: string): Promise<string> {
 }
 
 /** Session Sovereign ID — the lit-up SHA-256 identity for this user. */
-export function sovereignIdFor(uid: string, email: string, method: string): Promise<string> {
-  return sha256Hex(`agape-sovereign::${uid}::${email.toLowerCase()}::${method}`);
+export function sovereignIdFor(uid: string, _email: string, _method: string): Promise<string> {
+  // Public session reference is random-nonce-derived; UID/email are never hash input.
+  return sha256IdFor('session', uid);
 }
 
 function b64(bytes: Uint8Array): string {
