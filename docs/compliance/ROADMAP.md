@@ -22,7 +22,7 @@ This repository follows a security-first build order:
    - Audit logs with immutable write patterns
 
 5. **Stage 4 — Local-Only AI Cutover**
-   - Route production AI requests only to the user-controlled Ollama endpoint.
+   - Route Architect AI requests only to the user-controlled local Qwen3.5-4B runtime through llama.cpp. No Ollama dependency and no cloud-AI fallback.
    - Remove Gemini, Vertex AI, Google GenAI SDK, Cloud Run AI proxies, and all cloud-AI fallback paths from the production application.
    - Treat AI service unavailability as an offline state; do not silently transmit a prompt to another provider.
    - Require an authenticated, rate-limited server boundary for sensitive AI-assisted actions.
@@ -34,12 +34,21 @@ This repository follows a security-first build order:
 
 ## Current Release Blockers
 
-- Production files still include Google/Gemini/Vertex and Cloud Run AI paths alongside Ollama.
+- Retrospective documentation and legacy modules may still mention Gemini, Vertex, Gemma or Ollama; verify that production request paths are disconnected and that no cloud fallback remains. The current main-branch Architect path is local Qwen3.5-4B via llama.cpp.
 - The compliance evidence workflow exists, but branch protection must require its checks before deployment.
-- The app must replace seeded findings and scores with user-generated scan output before public release.
+- The app must prove all findings and scores are sourced from real user-authorized scans and must distinguish demo fixtures from production data before public release.
 
 ## Working Rules (Non-Negotiables)
 
 - **Zero-knowledge posture**: user data access is restricted to the authenticated user.
 - **Least privilege**: admin access only for the two admin emails above.
 - **No secret sprawl**: never commit `.env`, service account keys, or private credentials.
+
+
+## Historical baseline and operational roadmap
+
+The retrospective reporting window begins **2025-12-15**. The existing project register records initiation on **2025-12-20**; do not rewrite either date or backdate commits/issues.
+
+See [RETROSPECTIVE_ROADMAP_2025-12-15.md](./RETROSPECTIVE_ROADMAP_2025-12-15.md) for the evidence-led control register, limitations, phased remediation plan, cross-system data contract and acceptance criteria.
+
+Current architecture correction: Architect AI is configured for local Qwen3.5-4B via llama.cpp. Older documents that mention Ollama, Gemma, Gemini or Vertex must be treated as historical/legacy references until each production code path is checked. No cloud AI fallback is permitted.

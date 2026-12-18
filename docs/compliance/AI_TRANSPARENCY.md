@@ -2,7 +2,7 @@
 
 **Standard**: EU AI Act 2026, NIST AI RMF  
 **App**: sovereign.nyc — AI Digital Identity Sovereign Restoration  
-**Last Updated**: 2026-07-11  
+**Last Updated**: 2026-12-18  
 
 ---
 
@@ -24,8 +24,11 @@ AI assists in classifying findings as:
 
 Classifications are surfaced to the user and can be manually overridden.
 
-### 3. Gemma On-Device AI (optional)
-Users may optionally enable on-device Gemma inference for local analysis. This runs fully on-device; no data leaves the device when this mode is active.
+### 3. Architect AI — Local Qwen3.5-4B
+
+The current main-branch Architect runtime is configured for Qwen3.5-4B through a user-controlled local llama.cpp server. The app does not depend on Ollama and must not silently fall back to a cloud model. If the local model is unavailable, AI-assisted actions must report an offline/unavailable state.
+
+The application UI and local gateway must make the runtime address, model identifier and connection state visible to the user. API keys are local runtime credentials and must never be committed or written to application telemetry.
 
 ---
 

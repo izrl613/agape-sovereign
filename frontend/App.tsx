@@ -23,9 +23,10 @@ const LiveOpsView = lazy(() => import('./components/LiveOpsView').then((m) => ({
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 const ProfilePanel = lazy(() => import('./components/ProfilePanel').then((m) => ({ default: m.ProfilePanel })));
 const ThreatRadarView = lazy(() => import('./components/ThreatRadarView').then((m) => ({ default: m.ThreatRadarView })));
+const EngineeringCenterView = lazy(() => import('./components/EngineeringCenterView').then((m) => ({ default: m.EngineeringCenterView })));
 const PolicySchedulerPanel = lazy(() => import('./components/PolicySchedulerPanel').then((m) => ({ default: m.PolicySchedulerPanel })));
 
-export type AppView = 'HOME' | 'LOGIN' | 'DASHBOARD' | 'LIVE_OPS' | 'THREAT_RADAR' | 'POLICY' | 'MODULE' | 'ARCHITECT' | 'DIGNITY' | 'PIPELINE' | 'REPORT' | 'ACCOUNTS' | 'ALPHA' | 'TERMS' | 'PRIVACY' | 'CONTACT';
+export type AppView = 'HOME' | 'LOGIN' | 'DASHBOARD' | 'LIVE_OPS' | 'THREAT_RADAR' | 'POLICY' | 'MODULE' | 'ARCHITECT' | 'DIGNITY' | 'PIPELINE' | 'REPORT' | 'ACCOUNTS' | 'ENGINEERING' | 'ALPHA' | 'TERMS' | 'PRIVACY' | 'CONTACT';
 
 function pathFor(view: AppView, moduleId: string | null): string {
   if (view === 'HOME') return '/';
@@ -43,6 +44,7 @@ function pathFor(view: AppView, moduleId: string | null): string {
   if (view === 'PIPELINE') return '/dashboard/pipeline';
   if (view === 'REPORT') return '/dashboard/report';
   if (view === 'ACCOUNTS') return '/dashboard/accounts';
+  if (view === 'ENGINEERING') return '/dashboard/engineering';
   return '/dashboard';
 }
 
@@ -63,6 +65,7 @@ function viewFromPath(): { view: AppView; moduleId: string | null } {
     if (parts[1] === 'pipeline') return { view: 'PIPELINE', moduleId: null };
     if (parts[1] === 'report') return { view: 'REPORT', moduleId: null };
     if (parts[1] === 'accounts') return { view: 'ACCOUNTS', moduleId: null };
+    if (parts[1] === 'engineering') return { view: 'ENGINEERING', moduleId: null };
     if (parts[1] && MODULE_CONFIGS[parts[1]]) return { view: 'MODULE', moduleId: parts[1] };
     return { view: 'DASHBOARD', moduleId: null };
   }
@@ -210,6 +213,7 @@ const AppContent: React.FC = () => {
             {view === 'POLICY' && <PolicySchedulerPanel />}
             {view === 'REPORT' && <ReportView />}
             {view === 'ACCOUNTS' && <AccountExplorerView />}
+            {view === 'ENGINEERING' && <EngineeringCenterView />}
           </Suspense>
         </main>
       </div>

@@ -45,3 +45,18 @@
 - [x] **Test Timeout Adjustment (2026-12-14)**: Raised per-test timeouts to 20s for the heavy PBKDF2 (210k iteration) DEK wrap/receipt tests in `tests/auth-runtime.test.ts` and `tests/module-receipt.test.ts`, eliminating 5s default timeouts.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.
+
+
+## 🧭 Retrospective Governance & Integration Track (Reporting baseline: 2025-12-15)
+
+> Historical reporting baseline only. The project initiation date remains 2025-12-20 as recorded above. All source commit, issue, milestone and deployment timestamps must remain unchanged.
+
+- [ ] **P0 — Production Trust Boundary**: Re-validate passkey/admin/session authorization, Firebase rules, App Check, CSRF, quota enforcement and secret rotation with current test evidence.
+- [ ] **P1 — Cryptographic & AI Assurance**: Independent review of envelope crypto/DEK lifecycle/SHA256ID, local Qwen-only boundary, provider consent receipts and PDF integrity.
+- [ ] **P1 — CI/CD Supply Chain**: Pin GitHub Actions, make high/critical dependency findings blocking, validate deployment provenance and rollback.
+- [ ] **P2 — Devin & CodeRabbit Operations**: Verify actual external app installations, repository indexing, review checks and session evidence; do not equate workflow labels with vendor execution.
+- [ ] **P2 — Compliance Evidence Ledger**: Map controls to code paths, tests, artifacts, owners, last-tested dates and exceptions.
+- [ ] **P3 — Cross-System Project Data**: Idempotent engineering metadata synchronization across GitHub, Jira KAN, Linear AGA, Notion and GCP; exclude customer identity data and cryptographic secrets.
+- [ ] **P3 — Production Operations**: Verify sovereign.nyc live deployment, runtime telemetry, alerting, backup/restore, incident response and deletion propagation.
+
+See [docs/compliance/RETROSPECTIVE_ROADMAP_2025-12-15.md](docs/compliance/RETROSPECTIVE_ROADMAP_2025-12-15.md) for the evidence-led assessment and acceptance criteria.

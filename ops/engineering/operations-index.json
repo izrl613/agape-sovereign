@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Agape Sovereign",
+    "repository": "izrl613/agape-sovereign",
+    "defaultBranch": "main",
+    "reportingBaseline": "2025-12-15",
+    "recordedProjectInitiation": "2025-12-20",
+    "application": "sovereign.nyc",
+    "gcpProjectId": "agape-sovereign",
+    "firestoreDatabaseId": "agape-sovereign"
+  },
+  "sourceOfTruth": {
+    "code": "GitHub main",
+    "projectPlanning": "Linear P-AGA-1",
+    "jiraProject": "KAN",
+    "notion": "Agape Sovereign implementation and compliance pages"
+  },
+  "milestones": [
+    {
+      "id": "P0",
+      "name": "Production Trust Boundary",
+      "status": "planned",
+      "scope": [
+        "Revalidate passkey/admin/session authorization",
+        "Re-run Firestore and Storage emulator tests",
+        "Confirm historical secret rotation and revocation",
+        "Prove App Check, CSRF, quotas and deny-by-default enforcement"
+      ]
+    },
+    {
+      "id": "P1",
+      "name": "Cryptographic and AI Assurance",
+      "status": "planned",
+      "scope": [
+        "Independent envelope encryption and DEK lifecycle review",
+        "Prove local-only Qwen3.5-4B with no cloud fallback",
+        "Provider contract tests and consent receipts",
+        "PDF integrity, SHA256ID and retention verification",
+        "Blocking high/critical dependency remediation"
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "Agentic Engineering and Compliance Evidence",
+      "status": "planned",
+      "scope": [
+        "Verify CodeRabbit GitHub App and review checks",
+        "Verify Devin repository connection, indexing and session evidence",
+        "Canonical control/evidence ledger",
+        "Live project dashboard"
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "Governed Cross-System Integration",
+      "status": "planned",
+      "scope": [
+        "Idempotent engineering metadata sync",
+        "GitHub/Jira/Linear/Notion/GCP field mapping",
+        "Dead-letter/retry/drift and deletion propagation",
+        "GCP audit logging and restore validation"
+      ]
+    }
+  ],
+  "integrations": [
+    {
+      "id": "github",
+      "system": "GitHub",
+      "status": "connected",
+      "url": "https://github.com/izrl613/agape-sovereign",
+      "role": "Code, issues, pull requests, milestones, releases and CI evidence"
+    },
+    {
+      "id": "jira",
+      "system": "Jira",
+      "status": "connected",
+      "url": "https://agape-sovereign.atlassian.net/jira/software/projects/KAN/boards",
+      "projectKey": "KAN",
+      "role": "Engineering work items"
+    },
+    {
+      "id": "linear",
+      "system": "Linear",
+      "status": "connected",
+      "url": "https://linear.app/agape-sovereign/project/agape-sovereign-1843a1f419e8",
+      "projectId": "P-AGA-1",
+      "teamKey": "AGA",
+      "role": "Initiatives, milestones and issue tracking"
+    },
+    {
+      "id": "notion",
+      "system": "Notion",
+      "status": "connected",
+      "url": "https://app.notion.com/p/3c3dba475c9b81eaaf97e8a4e3547a85",
+      "role": "Architecture, implementation and compliance evidence"
+    },
+    {
+      "id": "gcp",
+      "system": "Google Cloud",
+      "status": "project-identified-import-pending",
+      "url": "https://console.cloud.google.com/home/dashboard?project=agape-sovereign",
+      "projectId": "agape-sovereign",
+      "firestoreDatabaseId": "agape-sovereign",
+      "role": "Aggregate engineering operations metadata only"
+    }
+  ],
+  "dataPolicy": {
+    "allowed": [
+      "Project metadata",
+      "Issue/milestone metadata",
+      "Compliance control IDs",
+      "Public source URLs",
+      "Aggregate CI state",
+      "Source hashes and sync receipts"
+    ],
+    "prohibited": [
+      "Customer PII",
+      "Raw identity scans",
+      "Encrypted identity payloads",
+      "DEKs or key material",
+      "Passkeys or recovery secrets",
+      "User PDF reports",
+      "Raw provider verification payloads"
+    ],
+    "idempotency": "sourceSystem + sourceId",
+    "preserveSourceTimestamps": true,
+    "neverBackdate": true
+  }
+}

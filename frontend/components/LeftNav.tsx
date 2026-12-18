@@ -22,6 +22,7 @@ export const LeftNav: React.FC<Props> = ({ activeView, activeModule, collectedVe
     { id: 'PIPELINE', icon: '⚙', label: '9-AGENT PIPELINE' },
     { id: 'REPORT', icon: '⊟', label: '26-MONTH AUDIT' },
     { id: 'ACCOUNTS', icon: '◎', label: 'ACCOUNT EXPLORER' },
+    { id: 'ENGINEERING', icon: '⌘', label: 'ENGINEERING CENTER' },
   ];
   const modules = Object.values(MODULE_CONFIGS);
 
@@ -54,6 +55,28 @@ export const LeftNav: React.FC<Props> = ({ activeView, activeModule, collectedVe
         </button>
       ))}
 
+      <div style={{ margin: '16px 4px 6px', fontFamily: "'Share Tech Mono', monospace", fontSize: '0.58rem', letterSpacing: '0.14em', color: NEON.orange }}>
+        PROJECT CONTROL · HISTORICAL VIEW
+      </div>
+      {[
+        ['ISSUES', 'https://github.com/izrl613/agape-sovereign/issues'],
+        ['PROJECTS', 'https://github.com/users/izrl613/projects'],
+        ['MILESTONES', 'https://github.com/izrl613/agape-sovereign/milestones'],
+        ['PULL REQUESTS', 'https://github.com/izrl613/agape-sovereign/pulls'],
+        ['RELEASES', 'https://github.com/izrl613/agape-sovereign/releases'],
+        ['ACTIONS / CI', 'https://github.com/izrl613/agape-sovereign/actions'],
+        ['SECURITY', 'https://github.com/izrl613/agape-sovereign/security'],
+        ['JIRA · KAN', 'https://agape-sovereign.atlassian.net/jira/software/projects/KAN/boards'],
+        ['LINEAR · AGA', 'https://linear.app/agape-sovereign/team/AGA/all'],
+        ['NOTION WORKSPACE', 'https://www.notion.so/'],
+        ['GCP CONSOLE', 'https://console.cloud.google.com/home/dashboard?project=agape-sovereign'],
+      ].map(([label, href]) => (
+        <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+          style={{ ...item(false), textDecoration: 'none', fontSize: '0.68rem', fontFamily: "'Share Tech Mono', monospace" }}>
+          <span style={{ color: NEON.blue }}>↗</span> {label}
+        </a>
+      ))}
+      <div style={{ height: 1, background: 'rgba(0,212,255,0.15)', margin: '8px 4px' }} />
       <div style={{ margin: '16px 4px 8px', fontFamily: "'Share Tech Mono', monospace", fontSize: '0.58rem', letterSpacing: '0.14em', color: NEON.orange }}>
         16 IDENTITY VECTORS · {collectedVectors.length}/16 SEALED
       </div>
