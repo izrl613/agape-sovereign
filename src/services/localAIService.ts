@@ -115,7 +115,7 @@ export async function chatComplete(
     const data = await response.json();
     const text = data?.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text.trim()) throw new Error("Local model returned an empty response.");
-    return { text, offline: false, model: data.model || settings.model };
+    return { text, offline: true, model: data.model || settings.model };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Local Qwen runtime unavailable.";
     return {
@@ -174,7 +174,7 @@ export async function callMCPTool(toolName: string, args: Record<string, unknown
     const data = await response.json();
     if (data.error) throw new Error(data.error.message || "MCP tool call failed.");
     const content = data.result?.content || [];
-    return { result: content.map((item: { text?: string }) => item.text || "").join("\\n"), offline: false };
+    return { result: content.map((item: { text?: string }) => item.text || "").join("\\n"), offline: true };
   } catch (error) {
     return { result: error instanceof Error ? error.message : "Local MCP unavailable.", offline: true };
   }
