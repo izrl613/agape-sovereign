@@ -31,8 +31,7 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
   const { sovereignId, receipts, collectedVectors } = useSovereign();
   const [llmStatus, setLlmStatus] = useState<LocalLlmStatus>({
     online: false,
-    model: 'qwen3-vl:4b',
-    fallbackModel: 'gemma4:12b',
+    model: 'qwen3.5-4b-local',
   });
   const [running, setRunning] = useState(false);
   const [completedStage, setCompletedStage] = useState(0);
@@ -76,7 +75,7 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
       }
       setCompletedStage(5);
 
-      // Stage 6: Real Architect AI synthesis (local LLM -> Gemini -> LOCAL_KB)
+      // Stage 6: Real Architect AI synthesis (local Qwen3.5-4B -> on-device knowledge base only)
       const answer = await askArchitect(
         'Summarize my current 16-vector security posture, attestations, and priority remediations based strictly on my sealed receipts.',
         receipts,
@@ -149,8 +148,8 @@ export function PipelineView({ onOpenReport }: { onOpenReport?: () => void }) {
           }}
         >
           {llmStatus.online
-            ? `LOCAL LLM ONLINE · ${llmStatus.model}`
-            : `AUTO ENGINE · ${llmStatus.model} → GEMINI / LOCAL_KB`}
+            ? `LOCAL QWEN3.5-4B ONLINE · ${llmStatus.model}`
+            : `QWEN3.5-4B OFFLINE · ON-DEVICE KNOWLEDGE BASE ONLY`}
         </div>
       </div>
 

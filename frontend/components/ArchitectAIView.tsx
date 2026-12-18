@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Send, Cpu, Shield, Lock, Sparkles } from 'lucide-react';
 import { NEON, FONTS } from '../theme';
 import { useSovereign } from '../context/SovereignContext';
-import { askArchitect, checkLocalLlmStatus, ArchitectSource, LocalLlmStatus } from '../services/architect';
+import { askArchitect, checkLocalLlmStatus, getLocalLlmConfig, saveLocalLlmConfig, ArchitectSource, LocalLlmStatus } from '../services/architect';
 import { Sha256Badge } from './Sha256Badge';
 
 interface Msg {
@@ -15,7 +15,7 @@ interface Msg {
 const STARTERS = [
   'What is my status?',
   'Explain my SHA-256 ID',
-  'How does offline local LLM qwen3-vl:4b protect me?',
+  'How does offline Qwen3.5-4B protect me?',
   'How do I erase myself from data brokers?',
   'Passkey vs Google — which protects me more?',
   'What does zero-knowledge mean here?',
@@ -24,17 +24,18 @@ const STARTERS = [
 
 export const ArchitectAIView: React.FC = () => {
   const { receipts, sovereignId } = useSovereign();
-  const [llmStatus, setLlmStatus] = useState<LocalLlmStatus>({
-    online: false,
-    model: 'qwen3-vl:4b',
-    fallbackModel: 'gemma4:12b',
-  });
+  const [llmStatus, setLlmStatus] = useState<LocalLlmStatus>({ online: false, model: 'qwen3.5-4b-local' });
+  const initialConfig = getLocalLlmConfig();
+  const [localUrl, setLocalUrl] = useState(initialConfig.baseUrl);
+  const [localModel, setLocalModel] = useState(initialConfig.model);
+  const [localApiKey, setLocalApiKey] = useState('');
+  const [configMessage, setConfigMessage] = useState('');
   const [messages, setMessages] = useState<Msg[]>([
     {
       role: 'architect',
-      text: `I am Architect AI, backed by client-side AES-256-GCM encryption and offline local LLM qwen3-vl:4b. I reason over your real sealed receipts (${receipts.length} sealed so far) — hashes and cryptographic outcomes only, never your plaintext. Ask me about your security posture, any of the 16 identity modules, or zero-knowledge encryption.`,
+      text: `I am Architect AI, backed by client-side AES-256-GCM encryption and offline local LLM Qwen3.5-4B. I reason over your real sealed receipts (${receipts.length} sealed so far) — hashes and cryptographic outcomes only, never your plaintext. Ask me about your security posture, any of the 16 identity modules, or zero-knowledge encryption.`,
       source: 'LOCAL_KB',
-      modelUsed: 'qwen3-vl:4b Enclave',
+      modelUsed: 'Qwen3.5-4B Enclave',
     },
   ]);
   const [input, setInput] = useState('');
@@ -100,8 +101,8 @@ export const ArchitectAIView: React.FC = () => {
             >
               <Cpu size={10} />
               {llmStatus.online
-                ? `LOCAL LLM ACTIVE (${llmStatus.model} · FALLBACK: ${llmStatus.fallbackModel})`
-                : 'OFFLINE LOCAL ENGINE (qwen3-vl:4b · FALLBACK: gemma4:12b)'}
+                ? `LOCAL QWEN3.5-4B ACTIVE (${llmStatus.model})`
+                : 'LOCAL QWEN OFFLINE · KNOWLEDGE BASE ONLY'}
             </span>
           </div>
 
@@ -109,12 +110,31 @@ export const ArchitectAIView: React.FC = () => {
             ARCHITECT AI
           </h1>
           <p style={{ color: NEON.textMuted, fontSize: '0.82rem', margin: 0, maxWidth: 620, lineHeight: 1.45 }}>
-            Powered by client-side AES-256-GCM zero-knowledge encryption and offline local LLM (primary: <strong>qwen3-vl:4b</strong>, fallback: <strong>gemma4:12b</strong>).
+            Powered by client-side AES-256-GCM encryption and local-only Qwen3.5-4B inference. If the local model is unavailable, Architect uses its on-device knowledge base; prompts are never sent to cloud AI.
             Your plaintext identity data never leaves your device.
           </p>
         </div>
         {sovereignId && <Sha256Badge hash={sovereignId} label="SESSION SEALED UNDER" />}
       </div>
+
+      <section style={{ marginBottom: 16, padding: 14, borderRadius: 12, border: '1px solid rgba(0,212,255,0.2)', background: 'rgba(0,212,255,0.035)' }}>
+        <div style={{ fontFamily: FONTS.mono, fontSize: '0.62rem', color: NEON.blue, letterSpacing: '0.12em', marginBottom: 10 }}>LOCAL INFERENCE CONFIGURATION · NO CLOUD FALLBACK</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 8 }}>
+          <label style={{ color: NEON.textMuted, fontSize: '0.68rem' }}>Loopback server URL
+            <input value={localUrl} onChange={(e) => setLocalUrl(e.target.value)} spellCheck={false} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 5, padding: 8, borderRadius: 7, border: '1px solid rgba(0,212,255,.25)', background: '#071326', color: NEON.text }} />
+          </label>
+          <label style={{ color: NEON.textMuted, fontSize: '0.68rem' }}>Model ID
+            <input value={localModel} onChange={(e) => setLocalModel(e.target.value)} spellCheck={false} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 5, padding: 8, borderRadius: 7, border: '1px solid rgba(0,212,255,.25)', background: '#071326', color: NEON.text }} />
+          </label>
+          <label style={{ color: NEON.textMuted, fontSize: '0.68rem' }}>Local API key (optional)
+            <input type="password" value={localApiKey} onChange={(e) => setLocalApiKey(e.target.value)} autoComplete="off" placeholder={initialConfig.hasApiKey ? 'Saved for this browser session' : 'Enter llama-server key'} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 5, padding: 8, borderRadius: 7, border: '1px solid rgba(0,212,255,.25)', background: '#071326', color: NEON.text }} />
+          </label>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => { try { saveLocalLlmConfig({ baseUrl: localUrl, model: localModel, apiKey: localApiKey }); setLocalApiKey(''); setConfigMessage('Saved. Checking local Qwen…'); void checkLocalLlmStatus().then(setLlmStatus); } catch (e) { setConfigMessage(e instanceof Error ? e.message : 'Invalid local settings.'); } }} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid rgba(0,212,255,.5)', background: 'rgba(0,212,255,.1)', color: NEON.blue, cursor: 'pointer', fontFamily: FONTS.mono, fontSize: '0.62rem' }}>SAVE & TEST LOCAL QWEN</button>
+          <span style={{ color: NEON.textMuted, fontSize: '0.65rem' }}>{configMessage || (llmStatus.online ? 'Qwen3.5-4B connected on this device.' : llmStatus.error || 'Start llama-server locally to enable model inference.')}</span>
+        </div>
+      </section>
 
       {/* Quick Prompts */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 16 }}>
@@ -167,21 +187,16 @@ export const ArchitectAIView: React.FC = () => {
                   fontSize: '0.58rem',
                   marginTop: 5,
                   color:
-                    m.source === 'LOCAL_QWEN' || m.source === 'LOCAL_GEMMA'
-                      ? NEON.green
-                      : m.source === 'GEMINI'
-                        ? NEON.blue
-                        : NEON.orange,
+                    m.source === 'LOCAL_QWEN' ? NEON.green : NEON.orange,
                   letterSpacing: '0.08em',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 5,
                 }}
               >
-                {m.source === 'LOCAL_QWEN' && '◈ ARCHITECT AI · OFFLINE LOCAL LLM (qwen3-vl:4b @ localhost)'}
-                {m.source === 'LOCAL_GEMMA' && '◈ ARCHITECT AI · OFFLINE FALLBACK LLM (gemma4:12b @ localhost)'}
-                {m.source === 'GEMINI' && '◈ ARCHITECT AI · GEMINI VIA CLOUD FUNCTION'}
-                {m.source === 'LOCAL_KB' && '◈ ARCHITECT AI · ON-DEVICE ENCLAVE KNOWLEDGE ENGINE (qwen3-vl:4b / gemma4:12b)'}
+                {m.source === 'LOCAL_QWEN' && '◈ ARCHITECT AI · QWEN3.5-4B · LOOPBACK ONLY'}
+                {m.source === 'LOCAL_KB' && '◈ ARCHITECT AI · ON-DEVICE KNOWLEDGE BASE · NO CLOUD AI'}
+
               </div>
             )}
           </div>
