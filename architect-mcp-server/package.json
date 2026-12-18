@@ -1,7 +1,7 @@
 {
   "name": "architect-mcp-server",
   "version": "1.0.0",
-  "description": "MCP server for Architect AI (gemma4:e4b via Ollama) — offline-first for Agape Sovereign PWA",
+  "description": "Local-only Architect AI MCP gateway using llama.cpp Qwen3.5-4B and consent-gated third-party verification.",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {

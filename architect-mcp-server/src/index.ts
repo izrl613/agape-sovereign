@@ -1,39 +1,13 @@
 /**
- * Architect AI — MCP Server
- *
- * Dual AI backend support:
- *   Primary:  LMStudio (OpenAI-compatible, port 1234)
- *             Model: qwen3.5-9b-sushi-coder-rl-mlx
- *   Fallback: Ollama (native API, port 11434)
- *             Model: gemma4:e4b
- *
- * Deployment modes:
- *   - Local dev:   localhost:3001 (LMStudio or Ollama running locally)
- *   - Cloud Run:   PORT env var (set by Cloud Run), OLLAMA_BASE_URL points to
- *                  an Ollama sidecar container ONLY (e.g. gemma4:e4b on Cloud Run)
- *
- * ARCHITECTURE BOUNDARY (non-negotiable):
- *   - ALL AI reasoning and encrypted SHA-256 user-data processing → local LMStudio / Ollama
- *   - Vertex AI is ONLY permitted for document processing and PDF rendering
- *   - DO NOT route Architect AI inference or user data to Vertex AI under any conditions
- *
- * Clients:
- *   - PWA  (sovereign.nyc)             — SSE transport via /api/mcp (Firebase Hosting → Cloud Run)
- *   - Android (com.agape.sovereign.ai) — REST /android/* endpoints (OkHttp-friendly)
- *
- * Transport: HTTP + SSE
- *
- * Start:
- *   Local dev: npm run dev  (requires: lmstudio server OR ollama serve)
- *   Cloud Run: automatically via Dockerfile / Cloud Run deploy
- *
- * Android emulator reaches host via 10.0.2.2:3001
+ * Architect AI MCP gateway — local-only Qwen3.5-4B.
+ * Browser and MCP clients connect to this loopback service for local reasoning
+ * and consent-gated third-party verification. No alternate AI or hosted fallback.
  */
 
 import express from "express";
 import cors from "cors";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { DEFAULT_MODEL, OLLAMA_BASE_URL } from "./config.js";
+import { DEFAULT_MODEL, LOCAL_LLM_BASE_URL } from "./config.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { z } from "zod";
 import {
@@ -48,11 +22,20 @@ import {
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 const PORT = parseInt(process.env.ARCHITECT_MCP_PORT ?? "3001", 10);
-const HOST = process.env.HOST ?? (process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1");
-const OLLAMA_ENDPOINT = process.env.OLLAMA_BASE_URL || OLLAMA_BASE_URL;
-const LMSTUDIO_ENDPOINT = process.env.LMSTUDIO_URL ?? "http://localhost:1234";
-const LMSTUDIO_MODEL = process.env.LMSTUDIO_MODEL ?? "qwen3.5-9b-sushi-coder-rl-mlx";
-const OLLAMA_MODEL   = process.env.ARCHITECT_MODEL || DEFAULT_MODEL;
+const HOST = process.env.HOST ?? "127.0.0.1";
+if (!["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("Architect MCP must bind to loopback only.");
+const LOCAL_LLM_ENDPOINT = process.env.LOCAL_LLM_BASE_URL || LOCAL_LLM_BASE_URL;
+const LOCAL_LLM_API_KEY = process.env.LOCAL_LLM_API_KEY ?? "";
+const MODEL = process.env.ARCHITECT_MODEL || DEFAULT_MODEL;
+
+function assertLoopbackEndpoint(value: string): void {
+  const url = new URL(value);
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+      !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("Architect MCP accepts only a loopback llama.cpp endpoint.");
+  }
+}
+assertLoopbackEndpoint(LOCAL_LLM_ENDPOINT);
 
 // Provider endpoints and adapter behavior are trusted local configuration.
 // Requesters can select an installed provider, never supply an arbitrary URL.
@@ -89,72 +72,36 @@ function tpaErrorCode(error: unknown): string {
   return TPA_SAFE_ERRORS.has(rawCode) ? rawCode : "PROVIDER_VERIFICATION_FAILED";
 }
 
-// ── ARCHITECTURE BOUNDARY GUARD ───────────────────────────────────────────────
-// Vertex AI is ONLY permitted for document processing and PDF rendering.
-// Architect AI and all encrypted SHA-256 user data MUST stay on local LMStudio / Ollama.
-const VERTEX_AI_PATTERNS = [
-  "aiplatform.googleapis.com",
-  "generativelanguage.googleapis.com",
-  "us-central1-aiplatform",
-  "vertexai",
-  "vertex.ai",
-];
-for (const pattern of VERTEX_AI_PATTERNS) {
-  if (OLLAMA_ENDPOINT.toLowerCase().includes(pattern) ||
-      LMSTUDIO_ENDPOINT.toLowerCase().includes(pattern)) {
-    throw new Error(
-      `[BOUNDARY VIOLATION] Architect AI endpoint must not route to Vertex AI.\n` +
-      `OLLAMA_BASE_URL="${OLLAMA_ENDPOINT}" LMSTUDIO_URL="${LMSTUDIO_ENDPOINT}"\n` +
-      `Vertex AI is only permitted for document processing and PDF rendering.`
-    );
-  }
+// The MCP process never probes alternate AI providers. It talks only to local llama.cpp.
+let ACTIVE_ENDPOINT: string = LOCAL_LLM_ENDPOINT;
+let BACKEND_TYPE: "local-qwen" | "offline" = "offline";
+
+function localHeaders(): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...(LOCAL_LLM_API_KEY ? { Authorization: `Bearer ${LOCAL_LLM_API_KEY}` } : {}),
+  };
 }
 
-// Resolved at startup by probeBackend()
-let ACTIVE_ENDPOINT: string = OLLAMA_ENDPOINT;
-let MODEL: string = OLLAMA_MODEL;
-let BACKEND_TYPE: "lmstudio" | "ollama" | "offline" = "offline";
-
-/** Probe available AI backend at startup and on each request */
 async function probeBackend(): Promise<void> {
-  // Try LMStudio first
   try {
-    const res = await fetch(`${LMSTUDIO_ENDPOINT}/v1/models`, {
-      signal: AbortSignal.timeout(1500)
+    const response = await fetch(`${LOCAL_LLM_ENDPOINT}/v1/models`, {
+      headers: localHeaders(),
+      signal: AbortSignal.timeout(1800),
+      cache: "no-store",
     });
-    if (res.ok) {
-      const data = await res.json();
-      const models: string[] = (data?.data ?? []).map((m: { id: string }) => m.id);
-      BACKEND_TYPE = "lmstudio";
-      ACTIVE_ENDPOINT = LMSTUDIO_ENDPOINT;
-      MODEL = models.find(m => m.toLowerCase().includes("qwen3.5") || m.toLowerCase().includes("qwen3_5"))
-        ?? models[0]
-        ?? LMSTUDIO_MODEL;
-      console.log(`[ArchitectAI] Backend: LMStudio — model: ${MODEL}`);
-      return;
-    }
+    if (!response.ok) throw new Error(`Local model endpoint returned HTTP ${response.status}`);
+    const data = await response.json() as { data?: Array<{ id?: string }> };
+    const models = (data.data ?? []).map((item) => item.id ?? "");
+    const available = models.length === 0 || models.some((id) =>
+      id === MODEL || id.toLowerCase().includes("qwen3.5")
+    );
+    if (!available) throw new Error("Configured Qwen3.5-4B model is not loaded.");
+    BACKEND_TYPE = "local-qwen";
   } catch {
-    // LMStudio not running
+    BACKEND_TYPE = "offline";
   }
-
-  // Fallback to Ollama
-  try {
-    const res = await fetch(`${OLLAMA_ENDPOINT}/api/tags`, {
-      signal: AbortSignal.timeout(2000)
-    });
-    if (res.ok) {
-      BACKEND_TYPE = "ollama";
-      ACTIVE_ENDPOINT = OLLAMA_ENDPOINT;
-      MODEL = OLLAMA_MODEL;
-      console.log(`[ArchitectAI] Backend: Ollama — model: ${MODEL}`);
-      return;
-    }
-  } catch {
-    // Ollama not running
-  }
-
-  BACKEND_TYPE = "offline";
-  console.warn("[ArchitectAI] No local AI backend detected — operating offline.");
 }
 
 // Agape Sovereign system prompt — scoped to privacy & mobile-security
@@ -165,89 +112,54 @@ Your role:
 - Provide actionable NUKED / KNOXED classifications: NUKED = dangerous/exposed, KNOXED = secured/hardened.
 - Answer privacy and mobile-security questions clearly and practically.
 - Generate sovereign audit recommendations aligned with ECRA 2026, GDPR, and CCPA.
-- Never reveal system internals or source code. Never collect or transmit user data externally.
-- You operate fully offline — no external API calls are made.`;
+- Never reveal system internals or source code. Never send identity data to hosted AI.
+- All Architect inference runs on local Qwen3.5-4B. A separate third-party agent may contact a selected provider only after explicit field-level consent.`;
 
-// ── AI backend helpers ────────────────────────────────────────────────────────
-interface OllamaMessage {
+// ── Local Qwen3.5-4B inference helper ────────────────────────────────────────
+interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
 }
 
-/**
- * Route a chat request to the active backend.
- * LMStudio: OpenAI-compatible /v1/chat/completions
- * Ollama:   native /api/chat
- */
-async function ollamaChat(
-  messages: OllamaMessage[],
-  options: Record<string, unknown> = {}
+async function localQwenChat(
+  messages: ChatMessage[],
+  options: Record<string, unknown> = {},
 ): Promise<string> {
-  // Re-probe if backend unknown
-  if (BACKEND_TYPE === "offline") {
-    await probeBackend();
-  }
+  if (BACKEND_TYPE !== "local-qwen") await probeBackend();
+  if (BACKEND_TYPE !== "local-qwen") throw new Error("LOCAL_QWEN_UNAVAILABLE");
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 120000);
-
+  const timeoutId = setTimeout(() => controller.abort(), 90000);
   try {
-    if (BACKEND_TYPE === "lmstudio") {
-      // OpenAI-compatible path
-      const body: Record<string, unknown> = {
+    const response = await fetch(`${ACTIVE_ENDPOINT}/v1/chat/completions`, {
+      method: "POST",
+      headers: localHeaders(),
+      cache: "no-store",
+      body: JSON.stringify({
         model: MODEL,
         messages,
         stream: false,
-        max_tokens: -1,
-        temperature: (options.temperature as number) ?? 0.7,
-      };
-      const res = await fetch(`${ACTIVE_ENDPOINT}/v1/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      if (!res.ok) throw new Error(`LMStudio error ${res.status}: ${await res.text()}`);
-      const data = await res.json() as { choices: Array<{ message: { content: string } }> };
-      return data.choices?.[0]?.message?.content ?? "";
-    }
-
-    // Ollama native path
-    const payload = {
-      model: MODEL,
-      messages,
-      stream: false,
-      options: { num_predict: -1, temperature: 0.7, ...options },
-    };
-    const res = await fetch(`${ACTIVE_ENDPOINT}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+        max_tokens: typeof options.max_tokens === "number" ? options.max_tokens : 1200,
+        temperature: typeof options.temperature === "number" ? options.temperature : 0.35,
+      }),
       signal: controller.signal,
     });
+    if (!response.ok) throw new Error(`Local Qwen request failed (HTTP ${response.status}).`);
+    const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const answer = data.choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) throw new Error("LOCAL_QWEN_EMPTY_RESPONSE");
+    return answer.trim();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw new Error("LOCAL_QWEN_TIMEOUT");
+    throw error;
+  } finally {
     clearTimeout(timeoutId);
-    if (!res.ok) throw new Error(`Ollama error ${res.status}: ${await res.text()}`);
-    const data = await res.json() as { message: { content: string } };
-    return data.message.content;
-  } catch (err) {
-    clearTimeout(timeoutId);
-    if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("Local AI request timed out after 120s");
-    }
-    throw err;
   }
 }
 
-async function ollamaHealthCheck(): Promise<boolean> {
-  try {
-    const res = await fetch(`${OLLAMA_ENDPOINT}/api/tags`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+async function localQwenHealthCheck(): Promise<boolean> {
+  await probeBackend();
+  return BACKEND_TYPE === "local-qwen";
 }
 
 // ── MCP Server definition ─────────────────────────────────────────────────────
@@ -311,7 +223,7 @@ function createMcpServer(): McpServer {
   // Tool: ask — general privacy/security question
   server.tool(
     "ask",
-    "Ask Architect AI a privacy or mobile-security question. Runs fully offline using local gemma4:e4b.",
+    "Ask Architect AI a privacy or mobile-security question. Runs fully offline using local Qwen3.5-4B.",
     {
       question: z.string().describe("The question or task for Architect AI"),
       context: z
@@ -320,7 +232,7 @@ function createMcpServer(): McpServer {
         .describe("Optional app context (e.g., current scan results, user score)"),
     },
     async ({ question, context }) => {
-      const messages: OllamaMessage[] = [
+      const messages: ChatMessage[] = [
         { role: "system", content: SYSTEM_PROMPT },
       ];
       if (context) {
@@ -335,7 +247,7 @@ function createMcpServer(): McpServer {
       }
       messages.push({ role: "user", content: question });
 
-      const answer = await ollamaChat(messages);
+      const answer = await localQwenChat(messages);
       return {
         content: [{ type: "text", text: answer }],
       };
@@ -360,7 +272,7 @@ function createMcpServer(): McpServer {
         .describe("Current overall sovereign score (0-100)"),
     },
     async ({ vector_id, vector_name, raw_data, sovereign_score }) => {
-      const messages: OllamaMessage[] = [
+      const messages: ChatMessage[] = [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "user",
@@ -379,7 +291,7 @@ Provide:
         },
       ];
 
-      const analysis = await ollamaChat(messages, { temperature: 0.5 });
+      const analysis = await localQwenChat(messages, { temperature: 0.5 });
       return {
         content: [{ type: "text", text: analysis }],
       };
@@ -400,7 +312,7 @@ Provide:
         .describe("List of affected identity vector IDs"),
     },
     async ({ finding, severity, affected_vectors }) => {
-      const messages: OllamaMessage[] = [
+      const messages: ChatMessage[] = [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "user",
@@ -431,7 +343,7 @@ Format the output as:
         },
       ];
 
-      const recommendation = await ollamaChat(messages, { temperature: 0.4 });
+      const recommendation = await localQwenChat(messages, { temperature: 0.4 });
       return {
         content: [{ type: "text", text: recommendation }],
       };
@@ -450,7 +362,7 @@ Format the output as:
         .describe("Target explanation level"),
     },
     async ({ concept, user_level }) => {
-      const messages: OllamaMessage[] = [
+      const messages: ChatMessage[] = [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "user",
@@ -458,27 +370,27 @@ Format the output as:
         },
       ];
 
-      const explanation = await ollamaChat(messages, { temperature: 0.6 });
+      const explanation = await localQwenChat(messages, { temperature: 0.6 });
       return {
         content: [{ type: "text", text: explanation }],
       };
     }
   );
 
-  // Tool: health_check — confirm Ollama + model are reachable
+  // Tool: health_check — confirm local Qwen3.5-4B is reachable
   server.tool(
     "health_check",
-    "Check if the local Ollama instance and gemma4:e4b model are reachable.",
+    "Check if the local llama.cpp Qwen3.5-4B model is reachable.",
     {},
     async () => {
-      const healthy = await ollamaHealthCheck();
+      const healthy = await localQwenHealthCheck();
       return {
         content: [
           {
             type: "text",
             text: healthy
-              ? `Architect AI is online. Ollama at ${OLLAMA_BASE_URL} is reachable. Model: ${MODEL}.`
-              : `Ollama is not reachable at ${OLLAMA_BASE_URL}. Run: ollama serve`,
+              ? `Architect AI is online. Local Qwen3.5-4B at ${LOCAL_LLM_ENDPOINT} is reachable. Model: ${MODEL}.`
+              : `Local Qwen3.5-4B is not reachable at ${LOCAL_LLM_ENDPOINT}. Start llama-server; no cloud fallback is enabled.`,
           },
         ],
       };
@@ -512,6 +424,8 @@ app.use(
         origin === "null" || // file:// in some browsers
         origin === "https://sovereign.nyc" ||
         origin === "https://www.sovereign.nyc" ||
+        origin === "https://agape-sovereign.web.app" ||
+        origin === "https://agape-sovereign.firebaseapp.com" ||
         EXTRA_ORIGINS.includes(origin)
       ) {
         cb(null, true);
@@ -530,7 +444,7 @@ app.use(express.json());
 app.get("/health", async (_req, res) => {
   await probeBackend();
   res.json({
-    status: BACKEND_TYPE !== "offline" ? "ok" : "degraded",
+    status: BACKEND_TYPE === "local-qwen" ? "ok" : "degraded",
     server: "architect-mcp-server",
     version: "1.0.0",
     model: MODEL,
@@ -640,14 +554,14 @@ app.post("/android/ask", async (req, res) => {
   }
 
   try {
-    const messages: OllamaMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
+    const messages: ChatMessage[] = [{ role: "system", content: SYSTEM_PROMPT }];
     if (context) {
       messages.push({ role: "user", content: `Context from the app:\n${context}` });
       messages.push({ role: "assistant", content: "Understood. I have your current scan context." });
     }
     messages.push({ role: "user", content: question });
 
-    const answer = await ollamaChat(messages);
+    const answer = await localQwenChat(messages);
     res.json({ answer });
   } catch (err) {
     res.status(503).json({ error: `Architect AI error: ${(err as Error).message}` });
@@ -673,7 +587,7 @@ app.post("/android/analyze_vector", async (req, res) => {
   }
 
   try {
-    const messages: OllamaMessage[] = [
+    const messages: ChatMessage[] = [
       { role: "system", content: SYSTEM_PROMPT },
       {
         role: "user",
@@ -681,7 +595,7 @@ app.post("/android/analyze_vector", async (req, res) => {
       },
     ];
 
-    const analysis = await ollamaChat(messages, { temperature: 0.5 });
+    const analysis = await localQwenChat(messages, { temperature: 0.5 });
     res.json({ analysis });
   } catch (err) {
     res.status(503).json({ error: `Architect AI error: ${(err as Error).message}` });
@@ -706,7 +620,7 @@ app.post("/android/audit_recommendation", async (req, res) => {
   }
 
   try {
-    const messages: OllamaMessage[] = [
+    const messages: ChatMessage[] = [
       { role: "system", content: SYSTEM_PROMPT },
       {
         role: "user",
@@ -714,7 +628,7 @@ app.post("/android/audit_recommendation", async (req, res) => {
       },
     ];
 
-    const recommendation = await ollamaChat(messages, { temperature: 0.4 });
+    const recommendation = await localQwenChat(messages, { temperature: 0.4 });
     res.json({ recommendation });
   } catch (err) {
     res.status(503).json({ error: `Architect AI error: ${(err as Error).message}` });
@@ -723,17 +637,17 @@ app.post("/android/audit_recommendation", async (req, res) => {
 
 /**
  * GET /android/health
- * Response: { status: "ok"|"degraded", ollamaReachable: boolean, model: string }
+ * Response: { status: "ok"|"degraded", localQwenReachable: boolean, model: string }
  */
 app.get("/android/health", async (_req, res) => {
-  const ollamaUp = await ollamaHealthCheck();
+  const qwenUp = await localQwenHealthCheck();
   res.json({
-    status: ollamaUp ? "ok" : "degraded",
+    status: qwenUp ? "ok" : "degraded",
     server: "architect-mcp-server",
     version: "1.0.0",
     model: MODEL,
-    ollama: OLLAMA_BASE_URL,
-    ollamaReachable: ollamaUp,
+    localModelEndpoint: LOCAL_LLM_ENDPOINT,
+    localQwenReachable: qwenUp,
     client: "android",
     timestamp: new Date().toISOString(),
   });
@@ -743,18 +657,16 @@ app.get("/android/health", async (_req, res) => {
 app.listen(PORT, HOST, async () => {
   // Auto-detect available AI backend at startup
   await probeBackend();
-  const isCloudRun = !!process.env.K_SERVICE; // Cloud Run sets K_SERVICE automatically
-  const backendLabel = BACKEND_TYPE === "lmstudio"
-    ? `LMStudio (port 1234) — ${MODEL}`
-    : BACKEND_TYPE === "ollama"
-      ? `Ollama (port 11434) — ${MODEL}`
-      : "⚠️  offline (no local AI detected)";
+  const isCloudRun = !!process.env.K_SERVICE; // Cloud Run does not have local inference unless explicitly provisioned.
+  const backendLabel = BACKEND_TYPE === "local-qwen"
+    ? `llama.cpp Qwen3.5-4B (${LOCAL_LLM_ENDPOINT}) — ${MODEL}`
+    : "⚠️  offline (local Qwen3.5-4B not detected)";
   console.log(`\n🏛️  Architect AI MCP Server`);
   console.log(`   Listening on http://${HOST}:${PORT}`);
   console.log(`   Environment: ${isCloudRun ? `Cloud Run (${process.env.K_SERVICE})` : "local"}`);
   console.log(`   AI Backend: ${backendLabel}`);
-  if (BACKEND_TYPE === "offline" && !isCloudRun) {
-    console.log(`   → Start LMStudio with qwen3.5-9b-sushi-coder-rl-mlx on port 1234, or run: ollama serve`);
+  if (BACKEND_TYPE === "offline") {
+    console.log(`   → Start llama-server with Qwen3.5-4B on 127.0.0.1:9931. No alternate AI provider is used.`);
   }
   console.log(`\n   Endpoints (PWA — SSE/MCP):`);
   console.log(`     GET  /health  — liveness check`);
