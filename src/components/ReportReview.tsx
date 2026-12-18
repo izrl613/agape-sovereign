@@ -3,6 +3,7 @@ import { useAuth } from "../AuthContext";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ShieldCheck, FileDown, RefreshCw, BrainCircuit, Lock, AlertTriangle, CheckCircle2 } from "lucide-react";
 import jsPDF from "jspdf";
+import { createSHA256ID } from "../utils/sha256id";
 import { chatComplete } from "../services/localAIService";
 import { buildArchitectContext, loadCapturedModules, reportReadiness, REPORT_MODULES, runApprovedPublicChecks, type CapturedModule, type ModuleEvidence } from "../services/reportPipeline";
 
@@ -38,6 +39,7 @@ export const ReportReview = () => {
 
   const publish = async () => {
     if(!approved || !readiness.canPublish) return;
+    const reportIdentity = await createSHA256ID("report:identity-intelligence");
     const doc = new jsPDF({unit:"mm",format:"a4"});
     const pageW=210, margin=18;
     const sections = [
@@ -75,13 +77,19 @@ export const ReportReview = () => {
         doc.text(line,margin,y); y+=5.1;
       }
       doc.setTextColor(120,150,175); doc.setFontSize(7);
-      doc.text(`AGAPE SOVEREIGN · SHA-256 evidence ledger · Page ${index+1}`,margin,287);
+      doc.text(`AGAPE SOVEREIGN · Page ${index+1}`,margin,290);
     });
-    const hashInput=JSON.stringify({modules:modules.map(m=>({id:m.moduleId,hash:m.inputHash})),evidence:evidence.map(e=>e.evidenceHash||e.summary),summary});
+    // Stamp every final page (including any content-overflow pages) with one report SHA256ID.
+    const finalPageCount = doc.getNumberOfPages();
+    for (let page = 1; page <= finalPageCount; page++) {
+      doc.setPage(page); doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.setTextColor(0,212,255);
+      doc.text(`SHA256ID · ${reportIdentity.id}`, pageW / 2, 282, { align:"center" });
+    }
+    const hashInput=JSON.stringify({reportId:reportIdentity.id,modules:modules.map(m=>({id:m.moduleId,hash:m.inputHash})),evidence:evidence.map(e=>e.evidenceHash||e.summary),summary});
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(hashInput));
     const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
     doc.save(`Agape-Sovereign-Identity-Report-${new Date().toISOString().slice(0,10)}.pdf`);
-    setError(`PDF generated locally. Report manifest SHA-256: ${hash}`);
+    setError(`PDF generated locally. SHA256ID: ${reportIdentity.id} · Manifest SHA-256: ${hash}`);
   };
 
   return <main style={{minHeight:"100vh",background:"#060D1F",color:"#E8F4FF",padding:24}}>

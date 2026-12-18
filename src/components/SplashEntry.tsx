@@ -11,6 +11,7 @@ import { NeonButton, NEON } from './UI';
 import { doc, setDoc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { encryptClientSide, generateSHA256 } from '../utils/crypto';
+import { createSHA256ID } from '../utils/sha256id';
 import { toast } from 'sonner';
 
 interface VectorStep {
@@ -44,6 +45,8 @@ const VECTOR_STEPS: VectorStep[] = [
 
 export const SplashEntry = ({ onComplete }: { onComplete: () => void }) => {
   const [activeIdx, setActiveIdx] = useState(0);
+  const [sha256ModuleId, setSha256ModuleId] = useState('AGP-ID-GENERATING');
+  useEffect(() => { let live = true; createSHA256ID('module:' + (VECTOR_STEPS[activeIdx]?.id || 'unknown')).then(v => { if (live) setSha256ModuleId(v.id); }).catch(() => { if (live) setSha256ModuleId('AGP-ID-UNAVAILABLE'); }); return () => { live = false; }; }, [activeIdx]);
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [liveHash, setLiveHash] = useState<string>('');
   const [liveEntropy, setLiveEntropy] = useState<number>(0);
@@ -480,17 +483,13 @@ export const SplashEntry = ({ onComplete }: { onComplete: () => void }) => {
       </main>
 
       {/* ── Footer Cryptographic Status Line ── */}
-      <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-white/5 font-mono text-[10px] text-slate-400">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-[#00FF87]">
-            <Lock className="w-3 h-3 text-[#00FF87]" />
-            ZERO-KNOWLEDGE CLIENT-SIDE ENCLAVE
-          </span>
-          <span className="hidden md:inline">·</span>
-          <span className="hidden md:inline text-slate-400">NO UNENCRYPTED PII LEAVES YOUR HARDWARE</span>
+      <footer className="relative z-10 pt-4 border-t border-white/5 font-mono text-[10px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-[#00FF87]"><Lock className="w-3 h-3 text-[#00FF87]" /> CLIENT-SIDE ENCRYPTION · PRIVACY FIRST</span>
+          <span>AGAPE SOVEREIGN PROTOCOL V2.1</span>
         </div>
-        <div>
-          <span>AGAPE SOVEREIGN PROTOCOL V2.0</span>
+        <div className="mt-3 text-center text-[#00D4FF] tracking-[0.16em] font-bold" aria-label="SHA256ID module reference">
+          SHA256ID · {sha256ModuleId}
         </div>
       </footer>
     </div>

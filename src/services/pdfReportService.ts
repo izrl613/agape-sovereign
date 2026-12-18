@@ -5,6 +5,7 @@ import { db, storage } from '../firebase';
 import { doc as firestoreDoc, getDoc, setDoc, deleteDoc, serverTimestamp, collection, addDoc, query, getDocs } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { generateSHA256 } from '../utils/crypto';
+import { createSHA256ID } from '../utils/sha256id';
 import { handleFirestoreError, OperationType } from '../utils/firestoreErrorHandler';
 
 interface ReportMetadata {
@@ -17,6 +18,7 @@ interface ReportMetadata {
   totalKnoxed: number;
   totalMonitored: number;
   sha256Digest: string;
+  sha256Id: string;
   cloudAuditId: string;
   generatedAt: Date;
   expiresAt: Date;
@@ -70,7 +72,8 @@ export async function generateSovereignReport(options: ReportGenerationOptions):
 
   // Create PDF document
   const doc = new jsPDF();
-  const reportId = `RPT-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`.toUpperCase();
+  const reportIdentity = await createSHA256ID("report:sovereign-pdf");
+  const reportId = `RPT-${reportIdentity.id}`;
   const cloudAuditId = generateCloudAuditId();
   const generatedAt = new Date();
   const expiresAt = new Date(generatedAt.getTime() + (2 * 365 * 24 * 60 * 60 * 1000)); // 2 years
@@ -222,12 +225,11 @@ export async function generateSovereignReport(options: ReportGenerationOptions):
     doc.setPage(i);
     doc.setFontSize(8);
     doc.setTextColor(100);
-    doc.text(
-      `Page ${i} of ${pageCount} | Agape Sovereign Enclave | sovereign.nyc`,
-      105,
-      290,
-      { align: 'center' }
-    );
+    doc.setTextColor(0, 150, 190);
+    doc.setFontSize(8);
+    doc.text(`SHA256ID · ${reportIdentity.id}`, 105, 282, { align: 'center' });
+    doc.setTextColor(100);
+    doc.text(`Page ${i} of ${pageCount} | Agape Sovereign Enclave | sovereign.nyc`, 105, 290, { align: 'center' });
   }
 
   // Generate PDF bytes
@@ -257,6 +259,7 @@ export async function generateSovereignReport(options: ReportGenerationOptions):
       totalKnoxed,
       totalMonitored,
       sha256Digest,
+      sha256Id: reportIdentity.id,
       cloudAuditId,
       generatedAt,
       expiresAt,
@@ -275,6 +278,7 @@ export async function generateSovereignReport(options: ReportGenerationOptions):
       userId,
       action: 'PDF_REPORT_GENERATED',
       reportId,
+      sha256Id: reportIdentity.id,
       cloudAuditId,
       sovereignScore,
       timestamp: serverTimestamp()
