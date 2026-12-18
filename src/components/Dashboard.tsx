@@ -523,7 +523,15 @@ export const Dashboard = () => {
             🔥 NUKE ALL EXPOSURES
           </motion.button>
           <motion.button
-            whileHover={{ scale: 1.02, boxShadow: `0 0 30px ${NEON.blue}44` }}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => navigate('/dashboard/report')}
+            style={{ flex: 1, padding: '16px 24px', borderRadius: 12, background: 'linear-gradient(135deg, rgba(0,212,255,.12), rgba(255,46,159,.08))', border: '1.5px solid rgba(0,212,255,.55)', color: NEON.blue, fontFamily: "'Orbitron', monospace", fontSize: '0.8rem', fontWeight: 800, letterSpacing: '0.08em', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+          >
+            🧠 REVIEW EVIDENCE & BUILD REPORT
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.02, boxShadow: `0 0 30px ${NEON.blue}44` }
             whileTap={{ scale: 0.98 }}
             onClick={handleKnoxAll}
             disabled={isScanning}
@@ -574,7 +582,7 @@ export const Dashboard = () => {
               transition: 'all 0.3s ease',
             }}
           >
-            {isGeneratingPdf ? '⏳ GENERATING...' : '📄 EXPORT PDF REPORT'}
+            {'📄 EXPORT PDF REPORT'}
           </motion.button>
           <motion.button
             whileHover={{ scale: 1.02, boxShadow: `0 0 30px ${NEON.blue}44` }}

@@ -223,49 +223,34 @@ export const SplashEntry = ({ onComplete }: { onComplete: () => void }) => {
 
   const initializeEnclave = async () => {
     setIsInitializing(true);
-    const toastId = toast.loading("INITIALIZING SOVEREIGN CRYPTOGRAPHIC ENCLAVE...");
-
+    const toastId = toast.loading("SEALING USER-SUPPLIED MODULE DATA...");
     try {
       const targetUid = user?.uid || 'guest_sovereign';
       const encryptedRecord: Record<string, string> = {};
       const hashesRecord: Record<string, string> = {};
-
       for (const step of VECTOR_STEPS) {
-        const val = formData[step.id] || (step.id === 'email' && user?.email ? user.email : 'SEALED_DEFAULT');
-        const hash = await generateSHA256(val);
-        const encrypted = await encryptClientSide(val, targetUid);
-        encryptedRecord[step.id] = encrypted;
-        hashesRecord[`${step.id}Hash`] = hash;
+        const val = (formData[step.id] || (step.id === 'email' && user?.email ? user.email : '')).trim();
+        // Empty fields are missing data, not verified/clean results. Never persist raw passwords.
+        if (!val || step.id === 'password') continue;
+        const accounts = val.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+        if (!accounts.length) continue;
+        const normalized = accounts.join("\n");
+        hashesRecord[`${step.id}Hash`] = await generateSHA256(normalized);
+        encryptedRecord[step.id] = await encryptClientSide(normalized, targetUid);
       }
-
-      if (user && db) {
-        try {
-          const docRef = doc(db, 'users', user.uid, 'module_data', 'active');
-          await setDoc(docRef, {
-            data: encryptedRecord,
-            hashes: hashesRecord,
-            updatedAt: serverTimestamp(),
-            enclaveVersion: '2.0-nemotron-bf16',
-            zeroKnowledgeVerified: true,
-          }, { merge: true });
-        } catch {
-          // Fallback to local storage
-        }
+      if (Object.keys(encryptedRecord).length === 0) {
+        throw new Error("No user data was entered. Add at least one account or module detail before continuing.");
       }
-
-      // Persist client-side sealed state
+      // Keep intake local until a user-held encryption key and recovery lifecycle are implemented.
       localStorage.setItem(`module_data_active_${targetUid}`, JSON.stringify({
-        data: encryptedRecord,
-        hashes: hashesRecord,
-        timestamp: Date.now()
+        data: encryptedRecord, hashes: hashesRecord, timestamp: Date.now(),
+        captureVersion: "3.0", verificationStatus: "NOT_VERIFIED", source: "USER_SUPPLIED"
       }));
-
-      toast.success("SOVEREIGN ENCLAVE SEALED", { id: toastId });
+      toast.success("USER DATA CAPTURED · REVIEW REQUIRED", { id: toastId });
       onComplete();
     } catch (err) {
       console.error("Enclave sealing error:", err);
-      toast.error("ENCLAVE SEALING FAILED", { id: toastId });
-      onComplete();
+      toast.error(err instanceof Error ? err.message : "DATA CAPTURE FAILED — PLEASE RETRY", { id: toastId, duration: 6000 });
     } finally {
       setIsInitializing(false);
     }
