@@ -123,9 +123,9 @@ export const encryptClientSide = async (
     // Convert to base64
     return btoa(String.fromCharCode.apply(null, Array.from(combined)));
   } catch (error) {
-    console.error("Client-side encryption failed:", error);
-    // Secure fallback: simple obfuscation if Web Crypto fails in older browsers
-    return btoa(unescape(encodeURIComponent(plaintext)));
+    console.error("Client-side encryption failed; refusing insecure fallback:", error);
+    // Fail closed. Base64/obfuscation is not encryption and must never be stored as ciphertext.
+    throw new Error("Secure encryption is unavailable. Your data was not saved; update your browser and try again.");
   }
 };
 
@@ -162,12 +162,8 @@ export const decryptClientSide = async (
     
     return new TextDecoder().decode(decrypted);
   } catch (error) {
-    console.error("Client-side decryption failed:", error);
-    // Secure fallback decode
-    try {
-      return decodeURIComponent(escape(atob(ciphertextBase64)));
-    } catch {
-      return "[DECRYPTION_ERROR: Integrity Seal Compromised]";
-    }
+    console.error("Client-side decryption failed; refusing insecure fallback:", error);
+    // Never reinterpret ciphertext as base64 plaintext. Authentication/decryption failure is a hard error.
+    throw new Error("Decryption failed. The record may be corrupted or the required key is unavailable.");
   }
 };
