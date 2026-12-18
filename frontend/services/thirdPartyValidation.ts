@@ -69,7 +69,9 @@ export async function verifyArchitectOutput(input: {
     },
   );
   if (!response.receipt || !['verified', 'not_verified', 'inconclusive'].includes(response.receipt.status) ||
-      response.receipt.moduleId !== input.moduleId || response.receipt.providerId !== input.providerId ||
+      response.receipt.runId !== input.runId || response.receipt.moduleId !== input.moduleId ||
+      response.receipt.providerId !== input.providerId || response.receipt.purpose !== THIRD_PARTY_VALIDATION_PURPOSE ||
+      !Array.isArray(response.receipt.fields) ||
       JSON.stringify([...response.receipt.fields].sort()) !== JSON.stringify([...input.fields].sort())) {
     throw new Error(`PROVIDER_RECEIPT_INVALID:${input.moduleId}`);
   }

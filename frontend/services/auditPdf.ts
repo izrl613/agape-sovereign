@@ -127,7 +127,7 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   }
   rule();
   line('POST-ARCHITECT THIRD-PARTY VALIDATION', 12, true);
-  line('The local Architect prepared selected fields. The user reviewed each provider result, approved each provider, purpose, and field set, and explicitly acknowledged any skipped or non-verified checks. Selected values were sent to the named providers in plaintext over HTTPS; only field names, status, checks, and signed receipt metadata are included here. The local HMAC authenticates the gateway receipt, not the provider’s truthfulness.');
+  line('The local Architect prepared selected fields. Where an additional provider check was selected, the user approved that provider, purpose, and exact field set; only those selected values were sent to the named provider in plaintext over HTTPS. Skipped and non-verified checks are identified separately. The local HMAC authenticates the gateway receipt, not the provider’s truthfulness.');
   if (ctx.postArchitectVerification.receipts.length === 0) {
     line('No additional post-Architect provider checks were configured or selected. The module-agent results above remain the recorded verification evidence; no additional provider verification is claimed.');
   }
