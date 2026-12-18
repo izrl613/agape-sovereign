@@ -29,6 +29,8 @@ export interface AuditContext {
   postArchitectVerification: {
     runId: string;
     receipts: ThirdPartyValidationReceipt[];
+    reviewedByUser: boolean;
+    skippedModules: Array<{ moduleId: string; moduleName: string; reason: string }>;
   };
 }
 
@@ -49,10 +51,13 @@ export function checkpointSchedule(start = new Date()): Date[] {
 }
 
 export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; filename: string; documentHash: string }> {
-  if (!ctx.postArchitectVerification.runId || ctx.postArchitectVerification.receipts.length === 0 ||
-      ctx.postArchitectVerification.receipts.some((r) => r.runId !== ctx.postArchitectVerification.runId || r.status !== 'verified')) {
-    throw new Error('A verified post-Architect provider receipt is required before PDF generation.');
+  if (!ctx.postArchitectVerification.runId || !ctx.postArchitectVerification.reviewedByUser ||
+      ctx.postArchitectVerification.receipts.some((r) =>
+        r.runId !== ctx.postArchitectVerification.runId || !['verified', 'not_verified', 'inconclusive'].includes(r.status)
+      )) {
+    throw new Error('Explicit review and valid, run-bound provider receipts are required before PDF generation.');
   }
+  if (ctx.receipts.length === 0) throw new Error('At least one sealed module receipt is required for the audit.');
   const start = new Date();
   const expiry = auditExpiry(start);
   const { jsPDF } = await import('jspdf'); // lazy: keeps the PDF engine out of the initial bundle
@@ -122,7 +127,14 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   }
   rule();
   line('POST-ARCHITECT THIRD-PARTY VALIDATION', 12, true);
-  line('The local Architect prepared selected fields. The user approved each provider, purpose, and field set. Selected values were sent to the named providers in plaintext over HTTPS; only field names, status, checks, and signed receipt metadata are included here. The local HMAC authenticates the gateway receipt, not the provider’s truthfulness.');
+  line('The local Architect prepared selected fields. The user reviewed each provider result, approved each provider, purpose, and field set, and explicitly acknowledged any skipped or non-verified checks. Selected values were sent to the named providers in plaintext over HTTPS; only field names, status, checks, and signed receipt metadata are included here. The local HMAC authenticates the gateway receipt, not the provider’s truthfulness.');
+  if (ctx.postArchitectVerification.receipts.length === 0) {
+    line('No additional post-Architect provider checks were configured or selected. The module-agent results above remain the recorded verification evidence; no additional provider verification is claimed.');
+  }
+  for (const skipped of ctx.postArchitectVerification.skippedModules) {
+    line(`${skipped.moduleName} — ADDITIONAL PROVIDER CHECK SKIPPED`, 10, true);
+    line(skipped.reason, 9);
+  }
   for (const receipt of ctx.postArchitectVerification.receipts) {
     line(`${receipt.moduleId} — ${receipt.providerLabel} (${receipt.providerId}) — ${receipt.status}`, 10, true);
     line(`Privacy policy: ${receipt.privacyPolicyUrl}`);
@@ -142,7 +154,7 @@ export async function buildAuditPdf(ctx: AuditContext): Promise<{ blob: Blob; fi
   rule();
 
   const unsigned = doc.output('blob');
-  const documentHash = await sha256Hex(`${ctx.sha256Id}::${start.toISOString()}::${ctx.receipts.map((r) => r.sha256Id).join(',')}::${ctx.postArchitectVerification.receipts.map((r) => r.signature).join(',')}`);
+  const documentHash = await sha256Hex(`${ctx.sha256Id}::${start.toISOString()}::${ctx.receipts.map((r) => r.sha256Id).join(',')}::${ctx.postArchitectVerification.receipts.map((r) => r.signature).join(',') + '::' + ctx.postArchitectVerification.skippedModules.map((m) => m.moduleId).join(',')}`);
   line('DOCUMENT INTEGRITY', 12, true);
   line(`Audit integrity SHA-256 (sovereign ID + open date + module receipt IDs + provider receipt signatures): ${documentHash}`, 8);
   line('Verify any entry at any time: re-enter the same values in its module — the agent recomputes the SHA-256 ID on-device and it must match this document.');

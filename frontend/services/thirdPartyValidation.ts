@@ -68,11 +68,13 @@ export async function verifyArchitectOutput(input: {
       }),
     },
   );
-  if (!response.pdf_handoff_ready || response.receipt.status !== 'verified' ||
+  if (!response.receipt || !['verified', 'not_verified', 'inconclusive'].includes(response.receipt.status) ||
       response.receipt.moduleId !== input.moduleId || response.receipt.providerId !== input.providerId ||
       JSON.stringify([...response.receipt.fields].sort()) !== JSON.stringify([...input.fields].sort())) {
-    throw new Error(`PROVIDER_VERIFICATION_NOT_PASSED:${input.moduleId}`);
+    throw new Error(`PROVIDER_RECEIPT_INVALID:${input.moduleId}`);
   }
+  // Non-verified and inconclusive receipts are preserved for explicit user review;
+  // the PDF must label them accurately and never promote them to verified.
   return response.receipt;
 }
 

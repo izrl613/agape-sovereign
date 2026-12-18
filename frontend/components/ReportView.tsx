@@ -111,7 +111,10 @@ export const ReportView: React.FC = () => {
           .filter((field) => !field.sensitive && field.type !== 'hidden')
           .map((field) => [field.key, (plaintext[field.key] ?? '').trim()])
           .filter(([, value]) => Boolean(value)));
-        if (!Object.keys(safeFields).length) throw new Error(`No non-sensitive fields are eligible for external validation in ${config.name}.`);
+        if (!Object.keys(safeFields).length) {
+          prepared.push({ moduleId: config.id, moduleName: config.name, fields: {} });
+          continue;
+        }
         const processed = await processIdentityFieldsLocally(config.id, config.name, safeFields);
         prepared.push({ moduleId: config.id, moduleName: config.name, fields: processed });
       }
@@ -136,7 +139,7 @@ export const ReportView: React.FC = () => {
         let token = googleAccessToken;
         if (!token) token = user?.method === 'GOOGLE' ? await loginWithGoogle() : await attachGoogle();
         if (!token) throw new Error('Google did not return a Drive access token. Nothing was uploaded.');
-        const { blob, filename, documentHash: hash } = await build({ runId, receipts: validationReceipts });
+        const { blob, filename, documentHash: hash } = await build({ runId, receipts: validationReceipts, reviewedByUser: true, skippedModules });
         const saved = await savePdfToGoogleDrive(blob, filename, token);
         setDocumentHash(hash);
         if (saved.webViewLink) setDriveLink(saved.webViewLink);
@@ -380,8 +383,8 @@ export const ReportView: React.FC = () => {
         <ThirdPartyValidationConsent
           modules={preparedModules}
           onCancel={() => { setPreparedModules(null); setPendingExport(null); setBusy(null); }}
-          onVerified={(runId, validationReceipts, fieldsByModule) => {
-            void finishVerifiedExport(runId, validationReceipts, fieldsByModule);
+          onVerified={(runId, validationReceipts, fieldsByModule, skippedModules) => {
+            void finishVerifiedExport(runId, validationReceipts, fieldsByModule, skippedModules);
           }}
         />
       )}

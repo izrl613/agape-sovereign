@@ -495,7 +495,8 @@ app.post("/api/third-party/validate-receipts", (req, res) => {
     return;
   }
   const valid = receipts.every((receipt) =>
-    receipt && typeof receipt.moduleId === "string" && receipt.status === "verified" &&
+    receipt && typeof receipt.moduleId === "string" &&
+    ["verified", "not_verified", "inconclusive"].includes(receipt.status) &&
     validateReceipt(receipt, run_id, receipt.moduleId, receiptKey)
   );
   res.status(valid ? 200 : 400).json({ valid, error: valid ? undefined : "RECEIPT_VALIDATION_FAILED" });
