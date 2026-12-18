@@ -111,6 +111,7 @@ const AppRoutes = () => {
 
       {/* Protected app — all authenticated routes live under /dashboard */}
       <Route path="/architect" element={<ProtectedRoute><ArchitectAIApp /></ProtectedRoute>} />
+      <Route path="/local-ai" element={<ProtectedRoute><LocalAIRuntimeSettings /></ProtectedRoute>} />
       <Route path="/dashboard" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
         <Route path="command-center" element={<CommandCenter />} />
