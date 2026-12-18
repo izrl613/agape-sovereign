@@ -1,0 +1,37 @@
+name: Architect MCP Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'architect-mcp-server/**'
+      - '.github/workflows/architect-mcp-build.yml'
+  pull_request:
+    paths:
+      - 'architect-mcp-server/**'
+      - '.github/workflows/architect-mcp-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Typecheck and build local MCP gateway
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: architect-mcp-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: architect-mcp-server/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript build
+        run: npm run build
+      - name: Validate startup script syntax
+        run: bash -n start.sh
