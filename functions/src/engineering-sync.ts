@@ -109,7 +109,7 @@ async function readGitHub(): Promise<NormalizedRecord[]> {
     `https://api.github.com/repos/${repository}/issues?state=all&per_page=${MAX_RECORDS}`,
     {headers: {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}});
   return (Array.isArray(data) ? data : []).filter((x: any) => !x.pull_request).map((x: any) =>
-    normalize("github", repository, "issue", x.id, x.title, x.body, x.state, x.labels?.map((l: any) => l.name).join(","),
+    normalize("github", repository, "issue", x.id, x.title, "", x.state, x.labels?.map((l: any) => l.name).join(","),
       x.html_url, x.created_at, x.updated_at));
 }
 
@@ -123,7 +123,7 @@ async function readLinear(): Promise<NormalizedRecord[]> {
   });
   if (data.errors?.length) throw new Error("linear_graphql_error");
   return (data.data?.issues?.nodes || []).map((x: any) =>
-    normalize("linear", "AGA", "issue", x.id, x.title, x.description, x.state?.name, String(x.priority),
+    normalize("linear", "AGA", "issue", x.id, x.title, "", x.state?.name, String(x.priority),
       x.url, x.createdAt, x.updatedAt));
 }
 
@@ -137,8 +137,7 @@ async function readJira(): Promise<NormalizedRecord[]> {
     headers: {Authorization: `Basic ${auth}`, Accept: "application/json"},
   });
   return (data.issues || []).map((x: any) =>
-    normalize("jira", "KAN", "issue", x.id, x.fields?.summary,
-      typeof x.fields?.description === "string" ? x.fields.description : "",
+    normalize("jira", "KAN", "issue", x.id, x.fields?.summary, "",
       x.fields?.status?.name, x.fields?.priority?.name,
       `${base}/browse/${x.key}`, x.fields?.created, x.fields?.updated));
 }
