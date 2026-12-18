@@ -71,7 +71,7 @@ export const ReportView: React.FC = () => {
     void refreshVault();
   }, [refreshVault]);
 
-  const build = async (postArchitectVerification: { runId: string; receipts: ThirdPartyValidationReceipt[] }) => {
+  const build = async (postArchitectVerification: { runId: string; receipts: ThirdPartyValidationReceipt[]; reviewedByUser: boolean; skippedModules: Array<{ moduleId: string; moduleName: string; reason: string }> }) => {
     if (!user || !sovereignId) throw new Error('Not signed in.');
     return buildAuditPdf({
       email: user.email,
@@ -130,6 +130,7 @@ export const ReportView: React.FC = () => {
     runId: string,
     validationReceipts: ThirdPartyValidationReceipt[],
     _fieldsByModule: Record<string, Record<string, string>>,
+    skippedModules: Array<{ moduleId: string; moduleName: string; reason: string }>,
   ) => {
     const target = pendingExport;
     if (!target) return;
@@ -145,7 +146,7 @@ export const ReportView: React.FC = () => {
         if (saved.webViewLink) setDriveLink(saved.webViewLink);
         setStatus(`Saved to Google Drive (file ${saved.id}) after third-party verification and local receipt revalidation.`);
       } else {
-        const { blob, filename, documentHash: hash } = await build({ runId, receipts: validationReceipts });
+        const { blob, filename, documentHash: hash } = await build({ runId, receipts: validationReceipts, reviewedByUser: true, skippedModules });
         downloadPdf(blob, filename);
         setDocumentHash(hash);
         setStatus(`Audit downloaded: ${filename}. Provider receipts were revalidated before PDF generation.`);

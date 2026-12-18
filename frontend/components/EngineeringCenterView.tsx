@@ -1,3 +1,4 @@
+import React from 'react';
 import { ExternalLink, ShieldCheck, Workflow, GitPullRequest, Cloud, BookOpen, Bot, CalendarClock } from 'lucide-react';
 import { ProjectStatusView } from './ProjectStatusView';
 
@@ -13,7 +14,7 @@ const cards = [
   { title: 'Google Cloud', detail: 'Firebase, Cloud Build, Cloud Run, IAM and observability.', href: 'https://console.cloud.google.com/home/dashboard?project=agape-sovereign', icon: Cloud },
 ];
 
-function ToolCard({ title, detail, href, icon: Icon }: typeof cards[number]) {
+const ToolCard: React.FC<typeof cards[number]> = ({ title, detail, href, icon: Icon }) => {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer"
       className="group rounded-xl border border-[#00D4FF]/20 bg-[#060D1F]/80 p-4 transition hover:border-[#00D4FF]/60 hover:bg-[#0B1730]">
@@ -25,7 +26,7 @@ function ToolCard({ title, detail, href, icon: Icon }: typeof cards[number]) {
       <p className="mt-1 text-xs leading-relaxed text-[#8DA8C0]">{detail}</p>
     </a>
   );
-}
+};
 
 export function EngineeringCenterView() {
   return (

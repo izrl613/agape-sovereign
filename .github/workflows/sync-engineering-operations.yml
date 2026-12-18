@@ -1,13 +1,8 @@
 name: Sync Engineering Operations to GCP
 
 on:
+  # Manual only until the deployment service account is granted Firestore write access.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'ops/engineering/operations-index.json'
-      - 'functions/scripts/sync-engineering-operations.mjs'
-      - '.github/workflows/sync-engineering-operations.yml'
 
 permissions:
   contents: read

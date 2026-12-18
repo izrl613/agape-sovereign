@@ -142,3 +142,10 @@ Rules:
 
 ---
 This roadmap is an engineering assessment and implementation plan. It does not certify legal compliance, penetration-test completion, or production security.
+
+
+## GCP metadata import — current blocker
+
+The GitHub Actions workflow successfully authenticated to Google Cloud but the Firestore batch write failed with `PERMISSION_DENIED: Missing or insufficient permissions`. No operations-index records were written.
+
+Required owner action: grant the exact service account used by `FIREBASE_SERVICE_ACCOUNT_AGAPE_SOVEREIGN` the minimum Firestore data-write role (typically `roles/datastore.user`) on project `agape-sovereign`, scoped according to the organization's IAM policy. Then manually run `.github/workflows/sync-engineering-operations.yml` and verify the `engineeringOperations/syncManifest` document. The workflow is manual-only until this permission is in place to avoid repeated failed writes.

@@ -98,11 +98,12 @@
     {
       "id": "gcp",
       "system": "Google Cloud",
-      "status": "project-identified-import-pending",
+      "status": "blocked-iam-permission",
       "url": "https://console.cloud.google.com/home/dashboard?project=agape-sovereign",
       "projectId": "agape-sovereign",
       "firestoreDatabaseId": "agape-sovereign",
-      "role": "Aggregate engineering operations metadata only"
+      "role": "Aggregate engineering operations metadata only",
+      "statusNote": "GCP authentication succeeded, but Firestore write failed with PERMISSION_DENIED. Grant roles/datastore.user to the GitHub Actions service account on project agape-sovereign, then manually run this workflow. No records were written."
     }
   ],
   "dataPolicy": {
