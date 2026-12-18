@@ -41,6 +41,10 @@ Open Architect AI in Agape Sovereign and set:
 
 The PWA persists the loopback URL and model ID in browser local storage. The API key is held in session storage only. The UI's **Save & Test Local Qwen** action probes `/v1/models`.
 
+## Encryption key boundary
+
+The current data-encryption key (DEK) is randomly generated in the browser and wrapped twice: by a local non-extractable AES-GCM CryptoKey persisted in IndexedDB, and by a one-time recovery code. The Firestore field name `passkeyWrap` is retained for backwards compatibility; its current v3 payload is a **device-local wrap**, not a WebAuthn PRF key. WebAuthn passkeys authenticate the account but are not yet used as the cryptographic key-derivation primitive. Legacy v1/v2 wraps are upgraded to v3 after a successful unlock. This provides server-blind encryption at rest, but same-origin XSS can still invoke a stored CryptoKey; a WebAuthn PRF integration and independent security review remain production-hardening work.
+
 ## Privacy behavior
 
 - The client rejects non-loopback AI endpoints.

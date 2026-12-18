@@ -25,6 +25,7 @@ import {
   wrapDEKWithPasskey,
   wrapDEKWithRecoveryCode,
   generateRecoveryCode,
+  isCurrentDeviceWrap,
 } from '../services/sha256Vault';
 import { ModuleReceipt } from '../services/moduleAgents';
 import { verifyReceiptAttestation } from '../services/receiptIntegrity';
@@ -144,6 +145,10 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
       try {
         const restored = await unwrapDEKFromPasskey(passkeyWrap);
+        if (!isCurrentDeviceWrap(passkeyWrap)) {
+          const upgradedDeviceWrap = await wrapDEKWithPasskey(restored);
+          await setDoc(docRef, { passkeyWrap: upgradedDeviceWrap }, { merge: true });
+        }
         dekRef.current = restored;
         setDek(restored);
         return { isNewEnclave: false, recoveredFromCode: false };

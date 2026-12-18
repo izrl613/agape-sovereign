@@ -152,21 +152,19 @@ export function shortHash(hash: string): string {
  * Envelope Encryption — "two padlocks" model (client-side only).
  * DEK (Data Encryption Key) encrypts the DIFF module data.
  * Two independent wraps:
- *   1. Passkey wrap: DEK derived from WebAuthn Passkey via PBKDF2-HKDF
- *   2. Recovery code wrap: DEK wrapped via one-time 120-bit plaintext Recovery Code
- * Server never sees the naked DEK, passkey, or recovery code.
- * All functions run entirely in the browser — no server involvement.
+ *   1. Local device wrap: a non-extractable AES-GCM CryptoKey persisted in IndexedDB.
+ *   2. Recovery-code wrap: a DEK wrap derived from a one-time 120-bit recovery code.
+ * Server never receives the naked DEK or recovery code.
  *
- * Passkey wraps (v2) use a per-device wrapping key generated once in this
- * browser and never sent to the server. This replaces the old public-constant
- * key (`agape-dek-master-key` + `agape-dek-passkey-salt`) that every user
- * shared. Legacy v1 wraps remain readable so existing users are not stranded.
- * Stronger still would be WebAuthn PRF binding; until then the device secret is
- * the security boundary and a stolen `passkeyWrap` alone is not enough.
+ * The Firestore property is still named `passkeyWrap` for schema compatibility,
+ * but v3 is NOT a WebAuthn PRF-derived key. The WebAuthn credential authenticates
+ * the account; the local device CryptoKey protects the DEK at rest in this browser.
+ * Same-origin XSS can still invoke the CryptoKey, so CSP/XSS hardening remains essential.
+ * Legacy v1/v2 wraps are read only and upgraded to v3 after a successful unlock.
  */
 
 export interface EnvelopeKeys {
-  /** DEK wrapped by passkey (base64 JSON: {iv, data}) */
+  /** Legacy Firestore field name; current v3 is wrapped by a non-extractable local device key. */
   passkeyWrap: string;
   /** DEK wrapped by recovery code (base64 JSON: {iv, data}) */
   recoveryCodeWrap: string;
@@ -178,47 +176,82 @@ export function generateRecoveryCode(): string {
   return b64(bytes);
 }
 
-const DEVICE_WRAP_STORAGE_KEY = 'agape-device-wrapping-key-v2';
+const DEVICE_KEY_DB = 'agape-sovereign-device-keys';
+const DEVICE_KEY_STORE = 'keys';
+const DEVICE_KEY_ID = 'device-wrap-v3';
+const LEGACY_DEVICE_WRAP_STORAGE_KEY = 'agape-device-wrapping-key-v2';
 const LEGACY_PASSKEY_KEY_MATERIAL = 'agape-dek-master-key';
 const LEGACY_PASSKEY_SALT = 'agape-dek-passkey-salt';
 
-/**
- * Per-device AES-GCM wrapping key. Generated once in this browser (stored in
- * localStorage) and never transmitted, so a `passkeyWrap` copied from Firestore
- * cannot be decrypted on another device.
- */
-export async function getOrCreateDeviceWrappingKey(): Promise<CryptoKey> {
-  const existing = localStorage.getItem(DEVICE_WRAP_STORAGE_KEY);
-  if (existing) {
-    const raw = Uint8Array.from(atob(existing), (c) => c.charCodeAt(0));
-    return crypto.subtle.importKey(
-      'raw',
-      raw,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt'],
-    );
-  }
-  const key = await crypto.subtle.generateKey(
-    { name: 'AES-GCM', length: 256 },
-    true,
-    ['encrypt', 'decrypt'],
-  );
-  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
-  localStorage.setItem(DEVICE_WRAP_STORAGE_KEY, b64(raw));
-  return key;
+function openDeviceKeyDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DEVICE_KEY_DB, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(DEVICE_KEY_STORE)) request.result.createObjectStore(DEVICE_KEY_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Could not open the local device-key vault.'));
+  });
 }
 
-/** Wrap DEK with the per-device wrapping key (v2). */
+/**
+ * A non-extractable AES-GCM device key persisted as a CryptoKey in IndexedDB.
+ * The raw key is never exported to localStorage. This is a local-device wrap,
+ * not a WebAuthn PRF-derived passkey key; same-origin XSS remains in scope.
+ */
+export async function getOrCreateDeviceWrappingKey(): Promise<CryptoKey> {
+  if (!globalThis.indexedDB) throw new Error('Secure IndexedDB key storage is unavailable.');
+  const generated = await crypto.subtle.generateKey(
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+  const db = await openDeviceKeyDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DEVICE_KEY_STORE, 'readwrite');
+    const store = tx.objectStore(DEVICE_KEY_STORE);
+    const request = store.get(DEVICE_KEY_ID);
+    let selected: CryptoKey | null = null;
+    request.onsuccess = () => {
+      if (request.result) selected = request.result as CryptoKey;
+      else {
+        selected = generated;
+        store.put(generated, DEVICE_KEY_ID);
+      }
+    };
+    request.onerror = () => { try { tx.abort(); } catch { /* already closed */ } };
+    tx.oncomplete = () => {
+      db.close();
+      if (selected) resolve(selected);
+      else reject(new Error('Device wrapping key was not persisted.'));
+    };
+    tx.onerror = () => { db.close(); reject(tx.error ?? new Error('Device-key transaction failed.')); };
+    tx.onabort = () => { db.close(); reject(tx.error ?? new Error('Device-key transaction aborted.')); };
+  });
+}
+
+/** Read-only compatibility for v2 wraps; successful unlocks are upgraded to v3. */
+async function getLegacyDeviceWrappingKeyV2(): Promise<CryptoKey> {
+  const existing = localStorage.getItem(LEGACY_DEVICE_WRAP_STORAGE_KEY);
+  if (!existing) throw new Error('Legacy device key missing. Use the recovery code to restore this enclave.');
+  const raw = Uint8Array.from(atob(existing), (c) => c.charCodeAt(0));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export function isCurrentDeviceWrap(passkeyWrapB64: string): boolean {
+  try { return JSON.parse(atob(passkeyWrapB64)).v === 3; } catch { return false; }
+}
+
+/** Firestore field retains its legacy name; v3 uses a non-extractable local device key. */
 export async function wrapDEKWithPasskey(dek: CryptoKey): Promise<string> {
   const deviceKey = await getOrCreateDeviceWrappingKey();
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     deviceKey,
-    await crypto.subtle.exportKey('raw', dek)
+    await crypto.subtle.exportKey('raw', dek),
   );
-  return btoa(JSON.stringify({ v: 2, iv: b64(iv), data: b64(new Uint8Array(encrypted)) }));
+  return btoa(JSON.stringify({ v: 3, iv: b64(iv), data: b64(new Uint8Array(encrypted)) }));
 }
 
 /** Wrap DEK with recovery code-derived key (PBKDF2, v2: per-wrap random salt). */
@@ -255,8 +288,10 @@ export async function unwrapDEKFromPasskey(passkeyWrapB64: string): Promise<Cryp
   const iv = new Uint8Array(atob(wrap.iv).split('').map(c => c.charCodeAt(0)));
 
   let wrappingKey: CryptoKey;
-  if (wrap.v === 2) {
+  if (wrap.v === 3) {
     wrappingKey = await getOrCreateDeviceWrappingKey();
+  } else if (wrap.v === 2) {
+    wrappingKey = await getLegacyDeviceWrappingKeyV2();
   } else {
     // Legacy v1 wraps used a shared public constant. Read-only compatibility.
     const material = await crypto.subtle.importKey(
