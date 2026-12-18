@@ -111,7 +111,13 @@ async function callLocalEndpoint(
       cache: 'no-store',
       body: JSON.stringify({
         model: config.model,
-        messages: [{ role: 'system', content: systemPrompt }, ...history.slice(-4), { role: 'user', content: question }],
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...history.slice(-4)
+            .filter((item, index, list) => !(index === list.length - 1 && item.content === question && item.role === 'user'))
+            .map((item) => ({ role: item.role === 'architect' || item.role === 'assistant' ? 'assistant' : 'user', content: item.content })),
+          { role: 'user', content: question },
+        ],
         temperature: 0.25,
         max_tokens: 900,
         stream: false,

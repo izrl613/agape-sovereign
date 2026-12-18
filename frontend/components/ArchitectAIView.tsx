@@ -111,7 +111,7 @@ export const ArchitectAIView: React.FC = () => {
           </h1>
           <p style={{ color: NEON.textMuted, fontSize: '0.82rem', margin: 0, maxWidth: 620, lineHeight: 1.45 }}>
             Powered by client-side AES-256-GCM encryption and local-only Qwen3.5-4B inference. If the local model is unavailable, Architect uses its on-device knowledge base; prompts are never sent to cloud AI.
-            Your plaintext identity data never leaves your device.
+            Your vault remains client-encrypted. Selected fields leave this device only when you approve them in the separate provider-and-field consent step.
           </p>
         </div>
         {sovereignId && <Sha256Badge hash={sovereignId} label="SESSION SEALED UNDER" />}
