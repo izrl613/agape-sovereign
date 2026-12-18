@@ -149,3 +149,10 @@ This roadmap is an engineering assessment and implementation plan. It does not c
 The GitHub Actions workflow successfully authenticated to Google Cloud but the Firestore batch write failed with `PERMISSION_DENIED: Missing or insufficient permissions`. No operations-index records were written.
 
 Required owner action: grant the exact service account used by `FIREBASE_SERVICE_ACCOUNT_AGAPE_SOVEREIGN` the minimum Firestore data-write role (typically `roles/datastore.user`) on project `agape-sovereign`, scoped according to the organization's IAM policy. Then manually run `.github/workflows/sync-engineering-operations.yml` and verify the `engineeringOperations/syncManifest` document. The workflow is manual-only until this permission is in place to avoid repeated failed writes.
+
+
+## Bidirectional integration baseline
+
+The approved integration architecture is documented in [BIDIRECTIONAL_SYNC.md](../integrations/BIDIRECTIONAL_SYNC.md). It defines canonical ownership, source IDs, timestamps, SHA-256 content hashes, field-level ownership, conflict handling, least-privilege GCP access, free-tier cost controls and the zero-knowledge exclusion boundary.
+
+The GCP import remains blocked: the previous GitHub Actions run authenticated but Firestore writes returned `PERMISSION_DENIED`. No GCP records were written. Do not report GCP as healthy until a successful read/write test and sync manifest are verified. Prefer Workload Identity Federation over long-lived service-account JSON keys. The integration workflow remains manual until IAM is corrected.
