@@ -39,7 +39,10 @@ type NormalizedRecord = {
 
 function safeText(value: unknown, max = 4000): string {
   if (typeof value !== "string") return "";
-  return value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, max);
+  return Array.from(value, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f ? " " : ch;
+  }).join("").slice(0, max);
 }
 
 function hash(value: unknown): string {
@@ -107,7 +110,7 @@ async function readGitHub(): Promise<NormalizedRecord[]> {
   if (!token) return [];
   const data = await requestJson(
     `https://api.github.com/repos/${repository}/issues?state=all&per_page=${MAX_RECORDS}`,
-    {headers: {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}});
+    {headers: {"Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}});
   return (Array.isArray(data) ? data : []).filter((x: any) => !x.pull_request).map((x: any) =>
     normalize("github", repository, "issue", x.id, x.title, "", x.state, x.labels?.map((l: any) => l.name).join(","),
       x.html_url, x.created_at, x.updated_at));
@@ -119,7 +122,7 @@ async function readLinear(): Promise<NormalizedRecord[]> {
   const data = await requestJson("https://api.linear.app/graphql", {
     method: "POST",
     headers: {"Authorization": key, "Content-Type": "application/json"},
-    body: JSON.stringify({query: `query { issues(first: 100) { nodes { id identifier title url createdAt updatedAt priority state { name } } } }`}),
+    body: JSON.stringify({query: "query { issues(first: 100) { nodes { id identifier title url createdAt updatedAt priority state { name } } } }"}),
   });
   if (data.errors?.length) throw new Error("linear_graphql_error");
   return (data.data?.issues?.nodes || []).map((x: any) =>
@@ -148,7 +151,7 @@ async function readNotion(): Promise<NormalizedRecord[]> {
   if (!token || !databaseId) return [];
   const data = await requestJson(`https://api.notion.com/v1/databases/${databaseId}/query`, {
     method: "POST",
-    headers: {Authorization: `Bearer ${token}`, "Notion-Version": "2022-06-28", "Content-Type": "application/json"},
+    headers: {"Authorization": `Bearer ${token}`, "Notion-Version": "2022-06-28", "Content-Type": "application/json"},
     body: JSON.stringify({page_size: 100}),
   });
   return (data.results || []).map((x: any) => {
