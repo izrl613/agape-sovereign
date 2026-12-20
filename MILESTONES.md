@@ -43,6 +43,7 @@
 - [x] **Automation Flow Update (2026-12-13)**: Removed the duplicate one-shot "Daily codebase integrity security review", fixed the Weekly codebase integrity security review (removed stray expiry), converted the Project phase workflow to a daily cron, and added "Daily code review" (CodeRabbit-style) and "Autonomous task" (Devin-style) automations.
 - [x] **CodeRabbit/Devin Feature Parity (2026-12-13)**: Added Weekly code review (cron `0 3 * * 1`), On-demand code review (one-shot at trigger), and Self-review (one-shot at trigger) automations.
 - [x] **Test Timeout Adjustment (2026-12-14)**: Raised per-test timeouts to 20s for the heavy PBKDF2 (210k iteration) DEK wrap/receipt tests in `tests/auth-runtime.test.ts` and `tests/module-receipt.test.ts`, eliminating 5s default timeouts.
+- [x] **Cleanup Pass (2026-12-20)**: Removed stray duplicate untracked files (frontend/src/auth/, frontend/src/components/) and refreshed workspace_outputs/app-receipt.json timestamp.
 - [x] **Production Phase Pass (2026-12-19)**: Re-verified all checks (22/22 tests, typecheck, lint, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.
