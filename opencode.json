@@ -59,6 +59,15 @@
           "@modelcontextprotocol/server-sequential-thinking"
         ]
       }
+    },
+    "firebase": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "firebase-tools@14.15.2",
+        "experimental:mcp"
+      ]
     }
   }
 }
