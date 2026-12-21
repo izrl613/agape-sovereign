@@ -86,3 +86,8 @@ privacy.pdf
 
 # Local Architect MCP secrets
 architect-mcp-server/.env.local
+
+# Auto-added by git-autorepair.sh
+.kilo/  # Kilo Code IDE
+.cursor/  # Cursor IDE
+.windsurf/  # Windsurf IDE
