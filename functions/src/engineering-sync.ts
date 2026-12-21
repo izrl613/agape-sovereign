@@ -4,7 +4,6 @@ import {initializeApp} from "firebase-admin/app";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {createHash} from "node:crypto";
 
-const githubToken = defineSecret("ENGINEERING_GITHUB_TOKEN");
 const linearApiKey = defineSecret("ENGINEERING_LINEAR_API_KEY");
 const jiraBaseUrl = defineSecret("ENGINEERING_JIRA_BASE_URL");
 const jiraEmail = defineSecret("ENGINEERING_JIRA_EMAIL");
@@ -105,17 +104,6 @@ async function ingest(records: NormalizedRecord[]): Promise<number> {
   return written;
 }
 
-async function readGitHub(): Promise<NormalizedRecord[]> {
-  const token = githubToken.value();
-  if (!token) return [];
-  const data = await requestJson(
-    `https://api.github.com/repos/${repository}/issues?state=all&per_page=${MAX_RECORDS}`,
-    {headers: {"Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}});
-  return (Array.isArray(data) ? data : []).filter((x: any) => !x.pull_request).map((x: any) =>
-    normalize("github", repository, "issue", x.id, x.title, "", x.state, x.labels?.map((l: any) => l.name).join(","),
-      x.html_url, x.created_at, x.updated_at));
-}
-
 async function readLinear(): Promise<NormalizedRecord[]> {
   const key = linearApiKey.value();
   if (!key) return [];
@@ -169,11 +157,10 @@ export const autonomousEngineeringSync = onSchedule({
   memory: "256MiB",
   timeoutSeconds: 120,
   maxInstances: 1,
-  secrets: [githubToken, linearApiKey, jiraBaseUrl, jiraEmail, jiraApiToken, notionToken, notionDatabaseId],
+  secrets: [linearApiKey, jiraBaseUrl, jiraEmail, jiraApiToken, notionToken, notionDatabaseId],
 }, async () => {
   const startedAt = new Date().toISOString();
   const providers = [
-    {name: "github", run: readGitHub},
     {name: "linear", run: readLinear},
     {name: "jira", run: readJira},
     {name: "notion", run: readNotion},
