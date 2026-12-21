@@ -156,6 +156,7 @@ export const autonomousEngineeringSync = onSchedule({
   memory: "256MiB",
   timeoutSeconds: 120,
   maxInstances: 1,
+  serviceAccount: "firebase-adminsdk-fbsvc@agape-sovereign.iam.gserviceaccount.com",
 }, async () => {
   const startedAt = new Date().toISOString();
   const providers = [
