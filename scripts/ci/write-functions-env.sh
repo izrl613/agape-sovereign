@@ -14,8 +14,8 @@
 # with the secrets in the environment; never commit the generated file
 # (functions/.env.* is gitignored).
 #
-# Secrets: GEMINI_API_KEY, PASSKEY_COOKIE_SIGNING_KEY (empty = the
-# documented runtime fallback in functions/src).
+# Secrets: GEMINI_API_KEY, PASSKEY_COOKIE_SIGNING_KEY, ENGINEERING_* (empty =
+# the documented runtime fallback in functions/src).
 # Everything else is non-secret runtime config.
 # ============================================================
 set -euo pipefail
@@ -32,6 +32,13 @@ mkdir -p "$(dirname "$target")"
   echo "NODE_ENV=${NODE_ENV:-production}"
   echo "WEBAUTHN_RP_ID=${WEBAUTHN_RP_ID:-sovereign.nyc}"
   echo "WEBAUTHN_ORIGIN=${WEBAUTHN_ORIGIN:-https://sovereign.nyc}"
+  # engineering-sync provider tokens (empty = that provider is skipped).
+  echo "ENGINEERING_LINEAR_API_KEY=${ENGINEERING_LINEAR_API_KEY:-}"
+  echo "ENGINEERING_JIRA_BASE_URL=${ENGINEERING_JIRA_BASE_URL:-}"
+  echo "ENGINEERING_JIRA_EMAIL=${ENGINEERING_JIRA_EMAIL:-}"
+  echo "ENGINEERING_JIRA_API_TOKEN=${ENGINEERING_JIRA_API_TOKEN:-}"
+  echo "ENGINEERING_NOTION_TOKEN=${ENGINEERING_NOTION_TOKEN:-}"
+  echo "ENGINEERING_NOTION_DATABASE_ID=${ENGINEERING_NOTION_DATABASE_ID:-}"
 } > "$target"
 
 # Echo the keys, never the values.

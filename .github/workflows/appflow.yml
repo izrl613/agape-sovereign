@@ -289,6 +289,12 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PASSKEY_COOKIE_SIGNING_KEY: ${{ secrets.PASSKEY_COOKIE_SIGNING_KEY }}
+          ENGINEERING_LINEAR_API_KEY: ${{ secrets.ENGINEERING_LINEAR_API_KEY }}
+          ENGINEERING_JIRA_BASE_URL: ${{ secrets.ENGINEERING_JIRA_BASE_URL }}
+          ENGINEERING_JIRA_EMAIL: ${{ secrets.ENGINEERING_JIRA_EMAIL }}
+          ENGINEERING_JIRA_API_TOKEN: ${{ secrets.ENGINEERING_JIRA_API_TOKEN }}
+          ENGINEERING_NOTION_TOKEN: ${{ secrets.ENGINEERING_NOTION_TOKEN }}
+          ENGINEERING_NOTION_DATABASE_ID: ${{ secrets.ENGINEERING_NOTION_DATABASE_ID }}
         # Shared with deploy.yml so the param set cannot drift again.
         # The legacy PASSKEY_COOKIE_SECRET / COOKIE_SECRET names exist on
         # the service as SECRET env vars and must not be re-declared here.

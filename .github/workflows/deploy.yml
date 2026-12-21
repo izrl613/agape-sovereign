@@ -59,6 +59,12 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PASSKEY_COOKIE_SIGNING_KEY: ${{ secrets.PASSKEY_COOKIE_SIGNING_KEY }}
+          ENGINEERING_LINEAR_API_KEY: ${{ secrets.ENGINEERING_LINEAR_API_KEY }}
+          ENGINEERING_JIRA_BASE_URL: ${{ secrets.ENGINEERING_JIRA_BASE_URL }}
+          ENGINEERING_JIRA_EMAIL: ${{ secrets.ENGINEERING_JIRA_EMAIL }}
+          ENGINEERING_JIRA_API_TOKEN: ${{ secrets.ENGINEERING_JIRA_API_TOKEN }}
+          ENGINEERING_NOTION_TOKEN: ${{ secrets.ENGINEERING_NOTION_TOKEN }}
+          ENGINEERING_NOTION_DATABASE_ID: ${{ secrets.ENGINEERING_NOTION_DATABASE_ID }}
         # Shared with AppFlow so the param set cannot drift again
         # (AppFlow omitting GEMINI_MODEL broke every AppFlow deploy).
         run: bash scripts/ci/write-functions-env.sh
