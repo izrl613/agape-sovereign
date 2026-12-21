@@ -1,15 +1,15 @@
 import {onSchedule} from "firebase-functions/v2/scheduler";
-import {defineSecret} from "firebase-functions/params";
+import {defineString} from "firebase-functions/params";
 import {initializeApp} from "firebase-admin/app";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {createHash} from "node:crypto";
 
-const linearApiKey = defineSecret("ENGINEERING_LINEAR_API_KEY");
-const jiraBaseUrl = defineSecret("ENGINEERING_JIRA_BASE_URL");
-const jiraEmail = defineSecret("ENGINEERING_JIRA_EMAIL");
-const jiraApiToken = defineSecret("ENGINEERING_JIRA_API_TOKEN");
-const notionToken = defineSecret("ENGINEERING_NOTION_TOKEN");
-const notionDatabaseId = defineSecret("ENGINEERING_NOTION_DATABASE_ID");
+const linearApiKey = defineString("ENGINEERING_LINEAR_API_KEY", {default: ""});
+const jiraBaseUrl = defineString("ENGINEERING_JIRA_BASE_URL", {default: ""});
+const jiraEmail = defineString("ENGINEERING_JIRA_EMAIL", {default: ""});
+const jiraApiToken = defineString("ENGINEERING_JIRA_API_TOKEN", {default: ""});
+const notionToken = defineString("ENGINEERING_NOTION_TOKEN", {default: ""});
+const notionDatabaseId = defineString("ENGINEERING_NOTION_DATABASE_ID", {default: ""});
 
 const app = initializeApp();
 const db = getFirestore(app, "agape-sovereign");
@@ -156,7 +156,6 @@ export const autonomousEngineeringSync = onSchedule({
   memory: "256MiB",
   timeoutSeconds: 120,
   maxInstances: 1,
-  secrets: [linearApiKey, jiraBaseUrl, jiraEmail, jiraApiToken, notionToken, notionDatabaseId],
 }, async () => {
   const startedAt = new Date().toISOString();
   const providers = [
