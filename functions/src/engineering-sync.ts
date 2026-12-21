@@ -14,7 +14,6 @@ const notionDatabaseId = defineSecret("ENGINEERING_NOTION_DATABASE_ID");
 const app = initializeApp();
 const db = getFirestore(app, "agape-sovereign");
 const project = "agape-sovereign";
-const repository = "izrl613/agape-sovereign";
 const MAX_RECORDS = 100;
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -110,7 +109,7 @@ async function readLinear(): Promise<NormalizedRecord[]> {
   const data = await requestJson("https://api.linear.app/graphql", {
     method: "POST",
     headers: {"Authorization": key, "Content-Type": "application/json"},
-    body: JSON.stringify({query: "query { issues(first: 100) { nodes { id identifier title url createdAt updatedAt priority state { name } } } }"}),
+    body: JSON.stringify({query: `query { issues(first: ${MAX_RECORDS}) { nodes { id identifier title url createdAt updatedAt priority state { name } } } }`}),
   });
   if (data.errors?.length) throw new Error("linear_graphql_error");
   return (data.data?.issues?.nodes || []).map((x: any) =>
@@ -124,7 +123,7 @@ async function readJira(): Promise<NormalizedRecord[]> {
   const token = jiraApiToken.value();
   if (!base || !email || !token) return [];
   const auth = Buffer.from(`${email}:${token}`).toString("base64");
-  const data = await requestJson(`${base}/rest/api/3/search?jql=project%20%3D%20KAN%20ORDER%20BY%20updated%20DESC&maxResults=100&fields=summary,status,priority,created,updated`, {
+  const data = await requestJson(`${base}/rest/api/3/search?jql=project%20%3D%20KAN%20ORDER%20BY%20updated%20DESC&maxResults=${MAX_RECORDS}&fields=summary,status,priority,created,updated`, {
     headers: {Authorization: `Basic ${auth}`, Accept: "application/json"},
   });
   return (data.issues || []).map((x: any) =>
@@ -140,7 +139,7 @@ async function readNotion(): Promise<NormalizedRecord[]> {
   const data = await requestJson(`https://api.notion.com/v1/databases/${databaseId}/query`, {
     method: "POST",
     headers: {"Authorization": `Bearer ${token}`, "Notion-Version": "2022-06-28", "Content-Type": "application/json"},
-    body: JSON.stringify({page_size: 100}),
+    body: JSON.stringify({page_size: MAX_RECORDS}),
   });
   return (data.results || []).map((x: any) => {
     const titleProperty = Object.values(x.properties || {}).find((p: any) => p.type === "title") as any;
