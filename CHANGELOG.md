@@ -347,5 +347,22 @@
 
 ---
 
+## [2026-12-21] Functions Build Fix — Engineering Sync
+
+### Fixed
+- **`functions/src/engineering-sync.ts`**: removed the unused `repository` constant left behind by the GitHub-integration removal and wired the existing `MAX_RECORDS = 100` cap into the Linear, Jira and Notion queries instead of hard-coded `100` values. `npm --prefix functions run build` now passes with `noUnusedLocals` enabled.
+
+### Verified
+- `npm run lint` — PASS
+- `npm run typecheck` — PASS
+- `npm test` — 4 files / 22 tests PASS
+- `npm --prefix functions run build` — PASS
+- `npm run build` (frontend) — PASS
+
+### Still Open
+- Rotate `GEMINI_API_KEY` / `PASSKEY_COOKIE_SIGNING_KEY` exposed in public history; App Check fail-closed; disable anonymous auth; pin `@master` Actions; resolve remaining advisories.
+
+---
+
 _This CHANGELOG is auto-maintained. Updates are committed as part of the daily autonomous compliance workflow._
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-21_

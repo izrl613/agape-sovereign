@@ -2,7 +2,7 @@
 
 > **Agape Sovereign Enclave 2026**
 > Active Issue Status & Bug/Feature/Vulnerability Tracking
-> Last Synced: 2026-12-18
+> Last Synced: 2026-12-21
 
 ---
 
@@ -10,6 +10,12 @@
 
 - **Phase 4 Hardening**: Completed Nov 3, 2026 (Passed zero-knowledge cryptographic & memory sanitization audit).
 - **Phase 5 Production Rollout**: Active in-progress (DIFF engine integration, Zero-Grey UI, 15 RPM Quota Guard).
+
+---
+
+## ✅ Resolved 2026-12-21
+
+- **Functions build regression**: leftover `repository` constant in `engineering-sync.ts` failed `noUnusedLocals`; removed, and the existing `MAX_RECORDS` cap now drives all provider queries. All gates green.
 
 ---
 
