@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useSovereign } from '../context/SovereignContext';
 import { PasskeyService, type RegisteredPasskey, PASSKEY_ERRORS } from '../auth/passkey-service';
-import { auth } from '../firebase';
+import { auth, getAppCheckHeaders } from '../firebase';
 import { NEON } from '../theme';
 import { NeonButton } from './ui';
 
@@ -221,6 +221,7 @@ export function PasskeyManager() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${idToken}`,
+            ...(await getAppCheckHeaders()),
           },
           body: JSON.stringify({ label: renameValue.trim() }),
         });

@@ -48,6 +48,7 @@ The five-step project phase workflow:
 - Re-verified all checks (22/22 tests, typecheck, lint, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
 - Cleanup pass: removed stray duplicate untracked files (frontend/src/auth/, frontend/src/components/) and refreshed workspace_outputs/app-receipt.json timestamp.
 - Production phase pass (2026-12-21): all checks green (22/22 tests, typecheck, lint); no new errors or deprecated code found; no code changes required.
+- Static assets & App Check wiring (2026-12-22): favicon/apple-touch icons, PRIVACY.pdf, SPA rewrites for /login, /dashboard, /alpha, /terms, /privacy, /contact, service worker cache version bump, and App Check (reCAPTCHA Enterprise) headers on passkey fetches and PasskeyManager requests.
 
 ---
 

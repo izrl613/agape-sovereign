@@ -83,6 +83,7 @@ Screenshot*.png
 
 # Generated PDF artifacts (privacy report)
 privacy.pdf
+!frontend/public/privacy/PRIVACY.pdf
 
 # Local Architect MCP secrets
 architect-mcp-server/.env.local

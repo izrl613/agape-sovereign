@@ -25,6 +25,12 @@ import {
   User,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  getToken as getAppCheckToken,
+  type AppCheck,
+} from 'firebase/app-check';
 import appletConfig from '../firebase-applet-config.json';
 
 const firebaseConfig = {
@@ -38,6 +44,38 @@ const firebaseConfig = {
 };
 
 export const app: FirebaseApp = getApps()[0] ?? initializeApp(firebaseConfig);
+
+/**
+ * Firebase App Check (reCAPTCHA Enterprise) — the project enforces App Check
+ * on Identity Platform, Firestore, Storage and the auth/architect APIs.
+ * Must be initialized before any Auth/Firestore call so the SDK attaches
+ * a valid X-Firebase-AppCheck token.
+ */
+const APP_CHECK_SITE_KEY = '6Ld9cnAtAAAAAMkuGPJvIvp5S2cuWKlVzxxzyK4h';
+let appCheckInstance: AppCheck | null = null;
+if (typeof window !== 'undefined') {
+  try {
+    appCheckInstance = initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (err) {
+    console.warn('Firebase App Check initialization failed:', err);
+  }
+}
+
+/** Returns the current App Check token header, or {} if unavailable. */
+export async function getAppCheckHeaders(): Promise<Record<string, string>> {
+  if (!appCheckInstance) return {};
+  try {
+    const result = await getAppCheckToken(appCheckInstance, false);
+    return result.token ? { 'X-Firebase-AppCheck': result.token } : {};
+  } catch (err) {
+    console.warn('Unable to obtain Firebase App Check token:', err);
+    return {};
+  }
+}
+
 export const auth = getAuth(app);
 export const db = getFirestore(app, appletConfig.firestoreDatabaseId);
 

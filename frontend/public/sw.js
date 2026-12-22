@@ -6,7 +6,7 @@
  * Cache versioned — old caches purged on activate.
  */
 
-const CACHE_VERSION = 'agape-sovereign-v2';
+const CACHE_VERSION = 'agape-sovereign-v3';
 const OFFLINE_URL = '/index.html'; // SPA shell doubles as offline fallback
 
 const APP_SHELL = [

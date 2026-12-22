@@ -45,6 +45,7 @@
 - [x] **Test Timeout Adjustment (2026-12-14)**: Raised per-test timeouts to 20s for the heavy PBKDF2 (210k iteration) DEK wrap/receipt tests in `tests/auth-runtime.test.ts` and `tests/module-receipt.test.ts`, eliminating 5s default timeouts.
 - [x] **Cleanup Pass (2026-12-20)**: Removed stray duplicate untracked files (frontend/src/auth/, frontend/src/components/) and refreshed workspace_outputs/app-receipt.json timestamp.
 - [x] **Production Phase Pass (2026-12-21)**: Re-verified all checks (22/22 tests, typecheck, lint) with no new errors or deprecated code found; no code changes required.
+- [x] **Static Assets & App Check Wiring (2026-12-22)**: Added favicon/apple-touch icons, PRIVACY.pdf, SPA rewrites for /login, /dashboard, /alpha, /terms, /privacy, /contact, bumped service worker cache version, wired App Check (reCAPTCHA Enterprise) headers into passkey fetches and PasskeyManager requests, un-ignored frontend/public/privacy/PRIVACY.pdf.
 - [x] **Production Phase Pass (2026-12-19)**: Re-verified all checks (22/22 tests, typecheck, lint, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.

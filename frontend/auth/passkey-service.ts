@@ -22,6 +22,7 @@
  *   • Origin validation: ensures passkeys only work on correct origin
  */
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
+import { getAppCheckHeaders } from '../firebase';
 
 export type AuthMethod = 'PASSKEY' | 'GOOGLE' | 'ANON';
 
@@ -84,7 +85,10 @@ let csrfTokenCache: string | null = null;
  */
 async function csrfHeaders(forceFresh = false): Promise<Record<string, string>> {
   if (!csrfTokenCache || forceFresh) {
-    const res = await fetch(`${BASE}/csrf-token`, { credentials: 'include' });
+    const res = await fetch(`${BASE}/csrf-token`, {
+      credentials: 'include',
+      headers: { ...(await getAppCheckHeaders()) },
+    });
     if (!res.ok) {
       throw new Error('Authentication service unavailable — please try again later');
     }
@@ -154,7 +158,11 @@ export class PasskeyService {
       optionsRes = await fetch(`${BASE}/login-options`, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(await getAppCheckHeaders()),
+          ...(await csrfHeaders()),
+        },
         body: JSON.stringify({ email: normalizedEmail }),
       });
     } catch (err) {
@@ -223,6 +231,7 @@ export class PasskeyService {
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
+        ...(await getAppCheckHeaders()),
         ...(await csrfHeaders()),
         ...(normalizedEmail ? { 'X-Passkey-Email': normalizedEmail } : {}),
       },
@@ -287,7 +296,11 @@ export class PasskeyService {
         optionsRes = await fetch(`${BASE}/register-options`, {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(await getAppCheckHeaders()),
+            ...(await csrfHeaders()),
+          },
           body: JSON.stringify({ email: normalizedEmail }),
         });
       } catch (err) {
@@ -329,7 +342,11 @@ export class PasskeyService {
       const verifyRes = await fetch(`${BASE}/verify-registration`, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(await getAppCheckHeaders()),
+          ...(await csrfHeaders()),
+        },
         body: JSON.stringify({
           ...attestation,
           email: normalizedEmail,
@@ -389,9 +406,10 @@ export class PasskeyService {
    */
   static async refreshCSRF(): Promise<void> {
     try {
-      await fetch(`${BASE}/csrf-token`, { credentials: 'include' });
+      const appCheckHeaders = await getAppCheckHeaders();
+      await fetch(`${BASE}/csrf-token`, { credentials: 'include', headers: appCheckHeaders });
       // Cache the new token
-      const res = await fetch(`${BASE}/csrf-token`, { credentials: 'include' });
+      const res = await fetch(`${BASE}/csrf-token`, { credentials: 'include', headers: appCheckHeaders });
       if (res.ok) {
         const data = await res.json();
         csrfTokenCache = data.csrfToken as string;
@@ -406,7 +424,10 @@ export class PasskeyService {
     const res = await fetch(`${BASE}/passkeys`, {
       method: 'GET',
       credentials: 'include',
-      headers: { Authorization: `Bearer ${idToken}` },
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        ...(await getAppCheckHeaders()),
+      },
     });
     if (!res.ok) {
       throw new Error(`Failed to load passkeys (HTTP ${res.status})`);
@@ -471,6 +492,7 @@ export class PasskeyService {
       credentials: 'include',
       headers: {
         Authorization: `Bearer ${idToken}`,
+        ...(await getAppCheckHeaders()),
         ...(await csrfHeaders()),
       },
     });
