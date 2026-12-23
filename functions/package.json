@@ -2,6 +2,7 @@
   "name": "functions",
   "scripts": {
     "lint": "eslint --ext .js,.ts .",
+    "test": "vitest run --config ../vitest.security.config.mts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "build:watch": "tsc --watch",

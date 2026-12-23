@@ -163,7 +163,7 @@ export async function createReceipt(params: {
   body: unknown;
   issuedAt?: string;
 }): Promise<VerificationReceipt> {
-  if (!/^[0-9a-f]{64}$/.test(params.subject)) {
+  if (!/^[0-9a-f]{64}$/i.test(params.subject)) {
     throw new Error('createReceipt: subject must be a 32-byte hex hash');
   }
   const issuedAt = params.issuedAt ?? new Date().toISOString();
@@ -201,8 +201,8 @@ export async function verifyReceipt(
     !receipt ||
     receipt.algorithm !== 'SHA-256' ||
     receipt.version !== 1 ||
-    !/^[0-9a-f]{64}$/.test(receipt.subject) ||
-    !/^[0-9a-f]{64}$/.test(receipt.digest) ||
+    !/^[0-9a-f]{64}$/i.test(receipt.subject) ||
+    !/^[0-9a-f]{64}$/i.test(receipt.digest) ||
     typeof receipt.moduleId !== 'string' ||
     typeof receipt.vector !== 'string' ||
     typeof receipt.issuedAt !== 'string'

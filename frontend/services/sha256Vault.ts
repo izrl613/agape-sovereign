@@ -371,6 +371,66 @@ export async function unwrapDEKFromRecoveryCode(recoveryCodeB64: string, recover
   );
 }
 
+/**
+ * Unwrap DEK from recovery code and immediately re-wrap it with the current
+ * device's passkey/device key, returning a non-extractable DEK for runtime use.
+ */
+export async function rewrapDEKFromRecoveryCode(
+  recoveryCodeB64: string,
+  recoveryCodeWrapB64: string,
+): Promise<{ dek: CryptoKey; passkeyWrap: string }> {
+  const wrap = JSON.parse(atob(recoveryCodeWrapB64)) as {
+    v?: number;
+    iv: string;
+    data: string;
+    salt?: string;
+  };
+  const encrypted = new Uint8Array(atob(wrap.data).split('').map(c => c.charCodeAt(0)));
+  const iv = new Uint8Array(atob(wrap.iv).split('').map(c => c.charCodeAt(0)));
+  const isV2 = wrap.v === 2 && typeof wrap.salt === 'string';
+  const salt = isV2
+    ? new Uint8Array(atob(wrap.salt!).split('').map(c => c.charCodeAt(0)))
+    : LEGACY_RECOVERY_SALT;
+  const iterations = isV2 ? MIN_PBKDF2_ITERATIONS : LEGACY_RECOVERY_ITERATIONS;
+
+  const codeBytes = atob(recoveryCodeB64).split('').map(c => c.charCodeAt(0));
+  const codeKey = await crypto.subtle.importKey(
+    'raw',
+    new Uint8Array(codeBytes),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+  const recoveredKey = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    codeKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+  const dekRaw = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    recoveredKey,
+    encrypted
+  );
+  const extractableDek = await crypto.subtle.importKey(
+    'raw',
+    dekRaw,
+    'AES-GCM',
+    true,
+    ['encrypt', 'decrypt']
+  );
+  const passkeyWrap = await wrapDEKWithPasskey(extractableDek);
+  const dek = await crypto.subtle.importKey(
+    'raw',
+    dekRaw,
+    'AES-GCM',
+    false,
+    ['encrypt', 'decrypt']
+  );
+  return { dek, passkeyWrap };
+}
+
 
 /**
  * Opaque SHA256ID for UI and document correlation.

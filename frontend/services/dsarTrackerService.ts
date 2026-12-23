@@ -647,6 +647,7 @@ export async function syncDispatchesFromModuleReceipts(
   receipts: ModuleReceipt[],
   sessionEntries: Record<string, Record<string, string>>,
   sovereignId: string,
+  now?: Date,
 ): Promise<{ state: DsarTrackerState; importedCount: number; newlyEscalatedCount: number }> {
   const existingReceiptIds = new Set(
     state.dispatches.map((d) => d.sourceReceiptId).filter(Boolean),
@@ -672,6 +673,7 @@ export async function syncDispatchesFromModuleReceipts(
       dispatchedAt: r.sealedAt,
       dispatchReceiptHash: r.sha256Id,
       sourceReceiptId: r.sha256Id,
+      now,
     });
     working = res.state;
     importedCount++;
@@ -680,6 +682,96 @@ export async function syncDispatchesFromModuleReceipts(
   }
 
   return { state: working, importedCount, newlyEscalatedCount };
+}
+
+export interface DsarTrackerSummary {
+  total: number;
+  active: number;
+  dueSoon: number;
+  lapsedOrEscalated: number;
+  compliant: number;
+  penalLogs: number;
+}
+
+/** Single-source-of-truth KPI summary for DSAR dispatches and penal logs. */
+export function summarizeDsarState(state: DsarTrackerState): DsarTrackerSummary {
+  let active = 0;
+  let dueSoon = 0;
+  let lapsedOrEscalated = 0;
+  let compliant = 0;
+
+  for (const d of state.dispatches) {
+    if (d.status === 'COMPLIANT_RECEIPT_RECORDED') compliant++;
+    else if (d.status === 'LAPSED' || d.status === 'ESCALATED') lapsedOrEscalated++;
+    else if (d.status === 'DUE_SOON') {
+      dueSoon++;
+      active++;
+    } else {
+      active++;
+    }
+  }
+
+  return {
+    total: state.dispatches.length,
+    active,
+    dueSoon,
+    lapsedOrEscalated,
+    compliant,
+    penalLogs: state.penalLogs.length,
+  };
+}
+
+/**
+ * Automated end-to-end compliance sweep:
+ *  1. Loads persisted enclave tracker state for `uid`.
+ *  2. Imports any newly sealed Privacy Reclaim receipts.
+ *  3. Evaluates statutory compliance deadlines and auto-generates escalation
+ *     notices + SHA-256 hash-chained penal enforcement logs when overdue.
+ *  4. Verifies chain integrity and persists updated state locally.
+ */
+export async function runAutomatedDsarSweep(params: {
+  uid: string;
+  sovereignId: string;
+  receipts: ModuleReceipt[];
+  sessionEntries: Record<string, Record<string, string>>;
+  now?: Date;
+}): Promise<{
+  state: DsarTrackerState;
+  summary: DsarTrackerSummary;
+  importedCount: number;
+  newlyEscalatedCount: number;
+  newPenalLogs: PenalEnforcementLogEntry[];
+  chainValid: boolean;
+  checkedCount: number;
+}> {
+  const loaded = loadDsarTrackerState(params.uid);
+  const previousLogIds = new Set(loaded.penalLogs.map((l) => l.logId));
+  const synced = await syncDispatchesFromModuleReceipts(
+    loaded,
+    params.receipts,
+    params.sessionEntries,
+    params.sovereignId,
+    params.now,
+  );
+  const evaluated = await evaluateComplianceDeadlines(
+    synced.state,
+    params.sovereignId,
+    params.now,
+  );
+  saveDsarTrackerState(params.uid, evaluated.state);
+
+  const chain = await verifyPenalLogChain(evaluated.state.penalLogs);
+  const newPenalLogs = evaluated.state.penalLogs.filter((l) => !previousLogIds.has(l.logId));
+
+  return {
+    state: evaluated.state,
+    summary: summarizeDsarState(evaluated.state),
+    importedCount: synced.importedCount,
+    newlyEscalatedCount: synced.newlyEscalatedCount + evaluated.newlyEscalatedCount,
+    newPenalLogs,
+    chainValid: chain.valid,
+    checkedCount: chain.checkedCount,
+  };
 }
 
 export function emptyDsarTrackerState(): DsarTrackerState {

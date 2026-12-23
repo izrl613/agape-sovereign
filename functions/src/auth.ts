@@ -309,7 +309,7 @@ export async function createCustomTokenWithAdminClaim(
   if (isAdmin) {
     tokenClaims.admin = true;
     logger.info(
-      "[authApi] Creating custom token with admin claim for user: " + userId
+      "[authApi] Creating custom token with admin claim (uid redacted)"
     );
   }
 

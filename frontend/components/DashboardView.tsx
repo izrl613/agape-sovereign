@@ -9,9 +9,12 @@ import {
   isFrontendDailyScheduleDue,
   runFrontendSmartResolveScan,
 } from '../services/smartResolveService';
-import { Sparkles, X, Scale, Cpu, FileSignature } from 'lucide-react';
+import { Sparkles, X, Scale, Cpu, FileSignature, Radar } from 'lucide-react';
 import { SovereignScoreRing } from './ui';
 import { DsarTrackerModal } from './DsarTrackerModal';
+import { useSovereign } from '../context/SovereignContext';
+import { runAutomatedDsarSweep, type DsarTrackerSummary } from '../services/dsarTrackerService';
+import { recordSecurityAudit } from '../services/securityOperationsService';
 
 interface Props {
   receipts: ModuleReceipt[];
@@ -19,6 +22,7 @@ interface Props {
   onSelectModule: (moduleId: string) => void;
   onOpenDignity?: () => void;
   onOpenPipeline?: () => void;
+  onOpenThreatRadar?: () => void;
   onOpenAlpha?: () => void;
 }
 
@@ -40,10 +44,13 @@ export const DashboardView: React.FC<Props> = ({
   onSelectModule,
   onOpenDignity,
   onOpenPipeline,
+  onOpenThreatRadar,
   onOpenAlpha,
 }) => {
+  const { user, sessionEntries } = useSovereign();
   const [smartResolveSummary, setSmartResolveSummary] = useState<FrontendSmartResolveSummary | null>(null);
   const [showDsarTracker, setShowDsarTracker] = useState(false);
+  const [dsarSummary, setDsarSummary] = useState<DsarTrackerSummary | null>(null);
 
   useEffect(() => {
     if (!sovereignId || receipts.length === 0) return;
@@ -53,6 +60,37 @@ export const DashboardView: React.FC<Props> = ({
       });
     }
   }, [receipts, sovereignId]);
+
+  useEffect(() => {
+    if (!user?.id || !sovereignId) return;
+    let active = true;
+    const sweep = async () => {
+      const res = await runAutomatedDsarSweep({
+        uid: user.id,
+        sovereignId,
+        receipts,
+        sessionEntries,
+      });
+      if (!active) return;
+      setDsarSummary(res.summary);
+      for (const log of res.newPenalLogs) {
+        await recordSecurityAudit(user.id, 'DSAR_ESCALATED', {
+          dispatchId: log.dispatchId,
+          logId: log.logId,
+          triggerMode: log.triggerMode,
+          daysOverdue: log.daysOverdue,
+          noticeSha256: log.noticeSha256,
+          chainHash: log.chainHash,
+        });
+      }
+    };
+    void sweep();
+    const timer = window.setInterval(() => void sweep(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user?.id, sovereignId, receipts, sessionEntries]);
 
   const modules = Object.values(MODULE_CONFIGS);
   const latestByModule = new Map<string, ModuleReceipt>();
@@ -116,16 +154,58 @@ export const DashboardView: React.FC<Props> = ({
                 <Cpu size={13} /> 9-AGENT PIPELINE
               </button>
             )}
+            {onOpenThreatRadar && (
+              <button
+                type="button"
+                onClick={onOpenThreatRadar}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 9,
+                  border: `1px solid ${NEON.magenta}66`, background: 'rgba(255,46,159,0.1)', color: NEON.magenta,
+                  fontFamily: "'Orbitron', monospace", fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer',
+                }}
+              >
+                <Radar size={13} /> THREAT RADAR
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowDsarTracker(true)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 9,
-                border: `1px solid ${NEON.green}66`, background: 'rgba(0,255,135,0.08)', color: NEON.green,
+                border: `1px solid ${(dsarSummary?.lapsedOrEscalated ?? 0) > 0 ? NEON.magenta : NEON.green}66`,
+                background: (dsarSummary?.lapsedOrEscalated ?? 0) > 0 ? 'rgba(255,46,159,0.12)' : 'rgba(0,255,135,0.08)',
+                color: (dsarSummary?.lapsedOrEscalated ?? 0) > 0 ? NEON.magenta : NEON.green,
                 fontFamily: "'Orbitron', monospace", fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer',
               }}
             >
               <FileSignature size={13} /> DSAR / ART. 17
+              {dsarSummary && dsarSummary.lapsedOrEscalated > 0 && (
+                <span style={{
+                  marginLeft: 4, padding: '1px 6px', borderRadius: 999,
+                  background: 'rgba(255,46,159,0.22)', border: `1px solid ${NEON.magenta}`,
+                  color: NEON.magenta, fontSize: '0.55rem',
+                }}>
+                  {dsarSummary.lapsedOrEscalated} LAPSED
+                </span>
+              )}
+              {dsarSummary && dsarSummary.lapsedOrEscalated === 0 && dsarSummary.dueSoon > 0 && (
+                <span style={{
+                  marginLeft: 4, padding: '1px 6px', borderRadius: 999,
+                  background: 'rgba(255,122,24,0.2)', border: `1px solid ${NEON.orange}`,
+                  color: NEON.orange, fontSize: '0.55rem',
+                }}>
+                  {dsarSummary.dueSoon} DUE SOON
+                </span>
+              )}
+              {dsarSummary && dsarSummary.lapsedOrEscalated === 0 && dsarSummary.dueSoon === 0 && dsarSummary.total > 0 && (
+                <span style={{
+                  marginLeft: 4, padding: '1px 6px', borderRadius: 999,
+                  background: 'rgba(0,255,135,0.16)', border: `1px solid ${NEON.green}88`,
+                  color: NEON.green, fontSize: '0.55rem',
+                }}>
+                  {dsarSummary.total} TRACKED
+                </span>
+              )}
             </button>
             {onOpenAlpha && (
               <button
@@ -273,7 +353,11 @@ export const DashboardView: React.FC<Props> = ({
           );
         })}
       </div>
-      <DsarTrackerModal open={showDsarTracker} onClose={() => setShowDsarTracker(false)} />
+      <DsarTrackerModal
+        open={showDsarTracker}
+        onClose={() => setShowDsarTracker(false)}
+        onStateChange={setDsarSummary}
+      />
     </div>
   );
 };

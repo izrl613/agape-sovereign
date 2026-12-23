@@ -23,21 +23,22 @@ import {
   computeDeadlineMetrics,
   createBrokerDispatch,
   emptyDsarTrackerState,
-  evaluateComplianceDeadlines,
-  loadDsarTrackerState,
   recordSignedResponseReceipt,
+  runAutomatedDsarSweep,
   saveDsarTrackerState,
-  syncDispatchesFromModuleReceipts,
+  summarizeDsarState,
   triggerManualEscalation,
   verifyPenalLogChain,
   type BrokerDsarDispatch,
   type DispatchStatus,
   type DsarTrackerState,
+  type DsarTrackerSummary,
   type PenalEnforcementLogEntry,
   type ResponseOutcome,
 } from '../services/dsarTrackerService';
 import { downloadStructuredPdf, downloadTextArtifact } from '../services/localVaultService';
-import { shortHash } from '../services/sha256Vault';
+import { recordSecurityAudit } from '../services/securityOperationsService';
+import { sha256Hex, shortHash } from '../services/sha256Vault';
 import { GlassCard, NeonButton, SovereignDialog } from './ui';
 
 type TrackerTab = 'DISPATCHES' | 'RECEIPTS' | 'PENAL_LOGS';
@@ -49,6 +50,8 @@ interface Props {
   /** Optional pre-selected broker or tab when opened from Privacy Reclaim. */
   initialTab?: TrackerTab;
   initialBroker?: string;
+  /** Optional callback to propagate summary updates (e.g. dashboard badge). */
+  onStateChange?: (summary: DsarTrackerSummary) => void;
 }
 
 const STATUS_BADGE: Record<
@@ -102,6 +105,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
   onClose,
   initialTab = 'DISPATCHES',
   initialBroker,
+  onStateChange,
 }) => {
   const { user, sovereignId, receipts, sessionEntries } = useSovereign();
 
@@ -132,47 +136,77 @@ export const DsarTrackerModal: React.FC<Props> = ({
     checkedCount: 0,
   });
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [auditStorage, setAuditStorage] = useState<'LOCAL_ONLY' | 'FIRESTORE+LOCAL'>('LOCAL_ONLY');
   const [busy, setBusy] = useState(false);
 
   const persistAndSet = useCallback(
     (next: DsarTrackerState) => {
       setTrackerState(next);
       if (user?.id) saveDsarTrackerState(user.id, next);
+      onStateChange?.(summarizeDsarState(next));
+    },
+    [user?.id, onStateChange],
+  );
+
+  const emitEscalationAudits = useCallback(
+    async (logs: PenalEnforcementLogEntry[]) => {
+      if (!user?.id || logs.length === 0) return;
+      let anyPersisted = false;
+      for (const log of logs) {
+        const res = await recordSecurityAudit(user.id, 'DSAR_ESCALATED', {
+          dispatchId: log.dispatchId,
+          logId: log.logId,
+          triggerMode: log.triggerMode,
+          daysOverdue: log.daysOverdue,
+          noticeSha256: log.noticeSha256,
+          chainHash: log.chainHash,
+        });
+        if (res.firestorePersisted) anyPersisted = true;
+      }
+      if (anyPersisted) setAuditStorage('FIRESTORE+LOCAL');
     },
     [user?.id],
   );
 
   const runMonitorSweep = useCallback(async () => {
     if (!user?.id || !sovereignId) return;
-    const loaded = loadDsarTrackerState(user.id);
-    const synced = await syncDispatchesFromModuleReceipts(
-      loaded,
+    const sweep = await runAutomatedDsarSweep({
+      uid: user.id,
+      sovereignId,
       receipts,
       sessionEntries,
-      sovereignId,
-    );
-    const evaluated = await evaluateComplianceDeadlines(synced.state, sovereignId);
-    persistAndSet(evaluated.state);
+    });
+    setTrackerState(sweep.state);
+    onStateChange?.(sweep.summary);
+    setChainValid({ valid: sweep.chainValid, checkedCount: sweep.checkedCount });
 
-    const chain = await verifyPenalLogChain(evaluated.state.penalLogs);
-    setChainValid({ valid: chain.valid, checkedCount: chain.checkedCount });
+    if (sweep.newPenalLogs.length > 0) {
+      await emitEscalationAudits(sweep.newPenalLogs);
+    }
 
-    const totalEscalated = synced.newlyEscalatedCount + evaluated.newlyEscalatedCount;
-    if (totalEscalated > 0) {
+    if (sweep.newlyEscalatedCount > 0) {
       setBannerStatus(
-        `Automated compliance monitor detected ${totalEscalated} lapsed statutory deadline(s), issued formal escalation notice(s), and appended SHA-256 chained penal enforcement log(s).`,
+        `Automated compliance monitor detected ${sweep.newlyEscalatedCount} lapsed statutory deadline(s), issued formal escalation notice(s), and appended SHA-256 chained penal enforcement log(s).`,
       );
-    } else if (synced.importedCount > 0) {
+    } else if (sweep.importedCount > 0) {
       setBannerStatus(
-        `Synchronized ${synced.importedCount} sealed Privacy Reclaim dispatch receipt(s) into the statutory deadline monitor.`,
+        `Synchronized ${sweep.importedCount} sealed Privacy Reclaim dispatch receipt(s) into the statutory deadline monitor.`,
       );
     }
-  }, [user?.id, sovereignId, receipts, sessionEntries, persistAndSet]);
+  }, [user?.id, sovereignId, receipts, sessionEntries, onStateChange, emitEscalationAudits]);
 
   useEffect(() => {
     if (!open) return;
     setActiveTab(initialTab);
-    if (initialBroker) setBrokerChoice(initialBroker);
+    if (initialBroker) {
+      const known = KNOWN_DATA_BROKERS.some((b) => b.name === initialBroker);
+      if (known) {
+        setBrokerChoice(initialBroker);
+      } else {
+        setBrokerChoice('__CUSTOM__');
+        setCustomBroker(initialBroker);
+      }
+    }
     void runMonitorSweep();
 
     const interval = setInterval(() => {
@@ -191,9 +225,13 @@ export const DsarTrackerModal: React.FC<Props> = ({
     };
   }, [trackerState.penalLogs]);
 
-  // Select default pending dispatch when opening Signed Receipts tab
+  // Select default pending dispatch when opening Signed Receipts tab or switching accounts
   useEffect(() => {
-    if (!receiptDispatchId && trackerState.dispatches.length > 0) {
+    if (trackerState.dispatches.length === 0) {
+      if (receiptDispatchId) setReceiptDispatchId('');
+      return;
+    }
+    if (!trackerState.dispatches.some((d) => d.id === receiptDispatchId)) {
       const firstOpen =
         trackerState.dispatches.find((d) => d.status !== 'COMPLIANT_RECEIPT_RECORDED') ??
         trackerState.dispatches[0];
@@ -201,31 +239,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
     }
   }, [receiptDispatchId, trackerState.dispatches]);
 
-  const counts = useMemo(() => {
-    let active = 0;
-    let dueSoon = 0;
-    let lapsedOrEscalated = 0;
-    let compliant = 0;
-
-    for (const d of trackerState.dispatches) {
-      if (d.status === 'COMPLIANT_RECEIPT_RECORDED') compliant++;
-      else if (d.status === 'LAPSED' || d.status === 'ESCALATED') lapsedOrEscalated++;
-      else if (d.status === 'DUE_SOON') {
-        dueSoon++;
-        active++;
-      } else {
-        active++;
-      }
-    }
-    return {
-      total: trackerState.dispatches.length,
-      active,
-      dueSoon,
-      lapsedOrEscalated,
-      compliant,
-      penalLogs: trackerState.penalLogs.length,
-    };
-  }, [trackerState]);
+  const counts = useMemo(() => summarizeDsarState(trackerState), [trackerState]);
 
   const filteredDispatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -268,6 +282,22 @@ export const DsarTrackerModal: React.FC<Props> = ({
         dispatchedAt: isoDate,
       });
       persistAndSet(result.state);
+      if (user?.id) {
+        const dispatchAudit = await recordSecurityAudit(user.id, 'DSAR_DISPATCHED', {
+          dispatchId: result.dispatch.id,
+          brokerHash: await sha256Hex(result.dispatch.broker),
+          statutoryDays: result.dispatch.statutoryDays,
+          deadlineAt: result.dispatch.deadlineAt,
+          dispatchReceiptHash: result.dispatch.dispatchReceiptHash,
+        });
+        if (dispatchAudit.firestorePersisted) setAuditStorage('FIRESTORE+LOCAL');
+        if (result.newlyEscalatedCount > 0) {
+          const matchingLog = result.state.penalLogs.find(
+            (l) => l.dispatchId === result.dispatch.id,
+          );
+          if (matchingLog) await emitEscalationAudits([matchingLog]);
+        }
+      }
       setShowNewForm(false);
       setCustomBroker('');
       setReceiptDispatchId(result.dispatch.id);
@@ -303,6 +333,22 @@ export const DsarTrackerModal: React.FC<Props> = ({
         notes: receiptNotes,
       });
       persistAndSet(result.state);
+      if (user?.id) {
+        const receiptAudit = await recordSecurityAudit(user.id, 'DSAR_RESPONSE_SIGNED', {
+          dispatchId: receiptDispatchId,
+          receiptId: result.receipt.receiptId,
+          outcome: result.receipt.outcome,
+          receiptDigest: result.receipt.receiptDigest,
+          payloadDigest: result.receipt.payloadDigest,
+        });
+        if (receiptAudit.firestorePersisted) setAuditStorage('FIRESTORE+LOCAL');
+        if (result.escalationTriggered) {
+          const matchingLog = result.state.penalLogs.find(
+            (l) => l.dispatchId === receiptDispatchId,
+          );
+          if (matchingLog) await emitEscalationAudits([matchingLog]);
+        }
+      }
       setResponderRef('');
       setRawReceiptEvidence('');
       setReceiptNotes('');
@@ -331,6 +377,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
     try {
       const res = await triggerManualEscalation(trackerState, dispatch.id, sovereignId);
       persistAndSet(res.state);
+      await emitEscalationAudits([res.logEntry]);
       setExpandedLogId(res.logEntry.logId);
       setActiveTab('PENAL_LOGS');
       setBannerStatus(
@@ -424,7 +471,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
               >
                 DSAR &amp; GDPR ARTICLE 17 <span className="text-[#00D4FF]">RESPONSE TRACKER</span>
               </h1>
-              <p className="font-mono-tech mt-0.5 text-[11px] text-[#7B9BB5]">
+              <p className="font-mono-tech mt-0.5 text-[11px] text-[#00D4FF]">
                 Zero-knowledge statutory deadline monitor, signed response receipt ledger, &amp; penal enforcement escalations
               </p>
             </div>
@@ -465,55 +512,55 @@ export const DsarTrackerModal: React.FC<Props> = ({
           {/* KPI Telemetry Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <div className="rounded-xl border border-[#00D4FF]/25 bg-[#081228] p-3">
-              <div className="font-mono-tech text-[10px] tracking-wider text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] tracking-wider text-[#00D4FF]">
                 BROKERS TRACKED
               </div>
               <div className="font-orbitron mt-1 text-xl font-black text-[#00D4FF]">
                 {counts.total}
               </div>
-              <div className="font-mono-tech text-[10px] text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] text-[#00D4FF]">
                 {counts.active} active ({counts.dueSoon} due ≤7d)
               </div>
             </div>
 
             <div className="rounded-xl border border-[#00FF87]/25 bg-[#081228] p-3">
-              <div className="font-mono-tech text-[10px] tracking-wider text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] tracking-wider text-[#00D4FF]">
                 SIGNED RECEIPTS
               </div>
               <div className="font-orbitron mt-1 text-xl font-black text-[#00FF87]">
                 {counts.compliant}
               </div>
-              <div className="font-mono-tech text-[10px] text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] text-[#00D4FF]">
                 SHA-256 verified erasure
               </div>
             </div>
 
             <div className="rounded-xl border border-[#FF2E9F]/35 bg-[#081228] p-3">
-              <div className="font-mono-tech text-[10px] tracking-wider text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] tracking-wider text-[#00D4FF]">
                 LAPSED / ESCALATED
               </div>
               <div className="font-orbitron mt-1 text-xl font-black text-[#FF2E9F]">
                 {counts.lapsedOrEscalated}
               </div>
-              <div className="font-mono-tech text-[10px] text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] text-[#00D4FF]">
                 Statutory window expired
               </div>
             </div>
 
             <div className="rounded-xl border border-[#FF7A18]/30 bg-[#081228] p-3">
-              <div className="font-mono-tech text-[10px] tracking-wider text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] tracking-wider text-[#00D4FF]">
                 PENAL LOG ENTRIES
               </div>
               <div className="font-orbitron mt-1 text-xl font-black text-[#FF7A18]">
                 {counts.penalLogs}
               </div>
-              <div className="font-mono-tech text-[10px] text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] text-[#00D4FF]">
                 Art. 83 / CCPA §1798.155
               </div>
             </div>
 
             <div className="col-span-2 rounded-xl border border-[#00D4FF]/25 bg-[#081228] p-3 sm:col-span-1">
-              <div className="font-mono-tech text-[10px] tracking-wider text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] tracking-wider text-[#00D4FF]">
                 LOG INTEGRITY
               </div>
               <div
@@ -523,7 +570,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                 <ShieldCheck className="h-4 w-4 shrink-0" />
                 {chainValid.valid ? 'CHAIN VALID' : 'CHAIN MISMATCH'}
               </div>
-              <div className="font-mono-tech text-[10px] text-[#7B9BB5]">
+              <div className="font-mono-tech text-[10px] text-[#00D4FF]">
                 {chainValid.checkedCount} SHA-256 link(s)
               </div>
             </div>
@@ -543,7 +590,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                 type="button"
                 onClick={() => setBannerStatus(null)}
                 aria-label="Dismiss status notice"
-                className="text-[#7B9BB5] hover:text-[#F8FAFC]"
+                className="text-[#00D4FF] hover:text-[#F8FAFC]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -572,7 +619,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                 style={{
                   borderColor: activeTab === 'DISPATCHES' ? NEON.blue : 'rgba(0,212,255,0.2)',
                   background: activeTab === 'DISPATCHES' ? 'rgba(0,212,255,0.14)' : 'transparent',
-                  color: activeTab === 'DISPATCHES' ? NEON.blue : '#7B9BB5',
+                  color: activeTab === 'DISPATCHES' ? NEON.blue : '#00D4FF',
                 }}
               >
                 <Clock className="h-3.5 w-3.5" />
@@ -587,7 +634,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                 style={{
                   borderColor: activeTab === 'RECEIPTS' ? NEON.green : 'rgba(0,212,255,0.2)',
                   background: activeTab === 'RECEIPTS' ? 'rgba(0,255,135,0.14)' : 'transparent',
-                  color: activeTab === 'RECEIPTS' ? NEON.green : '#7B9BB5',
+                  color: activeTab === 'RECEIPTS' ? NEON.green : '#00D4FF',
                 }}
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
@@ -602,7 +649,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                 style={{
                   borderColor: activeTab === 'PENAL_LOGS' ? NEON.magenta : 'rgba(0,212,255,0.2)',
                   background: activeTab === 'PENAL_LOGS' ? 'rgba(255,46,159,0.16)' : 'transparent',
-                  color: activeTab === 'PENAL_LOGS' ? NEON.magenta : '#7B9BB5',
+                  color: activeTab === 'PENAL_LOGS' ? NEON.magenta : '#00D4FF',
                 }}
               >
                 <Gavel className="h-3.5 w-3.5" />
@@ -634,7 +681,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                     <h2 className="font-orbitron text-xs font-bold tracking-wider text-[#00FF87]">
                       REGISTER DISPATCHED DATA BROKER DSAR / ART. 17 NOTICE
                     </h2>
-                    <span className="font-mono-tech text-[10px] text-[#7B9BB5]">
+                    <span className="font-mono-tech text-[10px] text-[#00D4FF]">
                       SHA-256 SEALED ON-DEVICE · ZERO PII
                     </span>
                   </div>
@@ -708,7 +755,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="font-mono-tech text-[11px] text-[#7B9BB5]">
+                    <p className="font-mono-tech text-[11px] text-[#00D4FF]">
                       Tip: Selecting a date &gt;30 days ago (GDPR) or &gt;45 days ago (CCPA) immediately verifies automated lapse escalation.
                     </p>
                     <NeonButton type="submit" color={NEON.green} size="sm" disabled={busy}>
@@ -738,7 +785,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                       style={{
                         borderColor: statusFilter === f.id ? NEON.blue : 'rgba(0,212,255,0.2)',
                         background: statusFilter === f.id ? 'rgba(0,212,255,0.14)' : 'transparent',
-                        color: statusFilter === f.id ? NEON.blue : '#7B9BB5',
+                        color: statusFilter === f.id ? NEON.blue : '#00D4FF',
                       }}
                     >
                       {f.label}
@@ -762,7 +809,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                   <p className="font-orbitron text-xs font-bold text-[#00D4FF]">
                     NO BROKER DISPATCHES MATCH THIS FILTER
                   </p>
-                  <p className="mt-1.5 text-xs text-[#7B9BB5]">
+                  <p className="mt-1.5 text-xs text-[#00D4FF]">
                     Generate a statutory erasure letter in <strong className="text-[#F8FAFC]">Privacy Reclaim</strong> or click{' '}
                     <strong className="text-[#00FF87]">LOG BROKER DSAR</strong> above to start monitoring statutory 30/45-day compliance deadlines.
                   </p>
@@ -797,7 +844,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                               <div className="font-orbitron text-xs font-bold text-[#F8FAFC]">
                                 {d.broker}
                               </div>
-                              <div className="font-mono-tech mt-0.5 text-[10px] font-normal text-[#7B9BB5]">
+                              <div className="font-mono-tech mt-0.5 text-[10px] font-normal text-[#00D4FF]">
                                 {d.dpoChannel}
                               </div>
                               <div className="font-mono-tech mt-0.5 text-[10px] font-normal text-[#00D4FF]">
@@ -809,7 +856,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                               <div className="text-xs font-semibold text-[#F8FAFC]">
                                 {d.statute}
                               </div>
-                              <div className="font-mono-tech mt-0.5 text-[10px] text-[#7B9BB5]">
+                              <div className="font-mono-tech mt-0.5 text-[10px] text-[#00D4FF]">
                                 Sent {d.dispatchedAt.slice(0, 10)} · {d.statutoryDays}d statutory cap
                               </div>
                             </td>
@@ -847,7 +894,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                             </td>
 
                             <td>
-                              <div className="font-mono-tech text-[10px] text-[#7B9BB5]">
+                              <div className="font-mono-tech text-[10px] text-[#00D4FF]">
                                 DISPATCH: <span className="text-[#00D4FF]">{shortHash(d.dispatchReceiptHash)}</span>
                               </div>
                               {d.signedReceipt ? (
@@ -919,7 +966,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                 </div>
 
                 {trackerState.dispatches.length === 0 ? (
-                  <p className="text-xs text-[#7B9BB5]">
+                  <p className="text-xs text-[#00D4FF]">
                     Log a broker DSAR dispatch first in the Compliance Monitor tab before recording a signed response receipt.
                   </p>
                 ) : (
@@ -987,7 +1034,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                     </label>
 
                     <label className="block">
-                      <span className="font-mono-tech mb-1 block text-[11px] text-[#7B9BB5]">
+                      <span className="font-mono-tech mb-1 block text-[11px] text-[#00D4FF]">
                         NON-PII AUDIT NOTE (OPTIONAL)
                       </span>
                       <input
@@ -1012,7 +1059,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                   SEALED SIGNED RESPONSE LEDGER
                 </h2>
                 {trackerState.dispatches.filter((d) => d.signedReceipt).length === 0 ? (
-                  <p className="font-mono-tech text-xs text-[#7B9BB5]">
+                  <p className="font-mono-tech text-xs text-[#00D4FF]">
                     No signed response receipts recorded yet. When a broker confirms deletion or claims an exemption, seal their confirmation here.
                   </p>
                 ) : (
@@ -1045,7 +1092,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                                 {r.outcome.replace(/_/g, ' ')}
                               </span>
                             </div>
-                            <div className="font-mono-tech mt-1.5 space-y-0.5 text-[10px] text-[#7B9BB5]">
+                            <div className="font-mono-tech mt-1.5 space-y-0.5 text-[10px] text-[#00D4FF]">
                               <div>RECEIPT ID: {r.receiptId} · SEALED: {r.recordedAt}</div>
                               <div className="break-all text-[#00D4FF]">
                                 RECEIPT DIGEST: {r.receiptDigest}
@@ -1098,7 +1145,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                   <p className="font-orbitron text-xs font-bold text-[#00D4FF]">
                     NO PENAL ENFORCEMENT ESCALATIONS TRIGGERED
                   </p>
-                  <p className="mt-1.5 text-xs text-[#7B9BB5]">
+                  <p className="mt-1.5 text-xs text-[#00D4FF]">
                     All monitored data brokers are currently within statutory compliance windows or have recorded compliant signed receipts.
                   </p>
                 </div>
@@ -1159,7 +1206,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
                           </div>
                         </div>
 
-                        <div className="font-mono-tech mt-3 grid grid-cols-1 gap-1 rounded-lg border border-[#00D4FF]/15 bg-[#060D1F] p-2.5 text-[10px] text-[#7B9BB5] sm:grid-cols-2">
+                        <div className="font-mono-tech mt-3 grid grid-cols-1 gap-1 rounded-lg border border-[#00D4FF]/15 bg-[#060D1F] p-2.5 text-[10px] text-[#00D4FF] sm:grid-cols-2">
                           <div>LOG ID: <span className="text-[#F8FAFC]">{log.logId}</span></div>
                           <div>TRIGGERED: <span className="text-[#F8FAFC]">{log.triggeredAt}</span></div>
                           <div className="truncate">NOTICE SHA-256: <span className="text-[#00D4FF]">{log.noticeSha256}</span></div>
@@ -1180,7 +1227,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
           )}
 
           {/* Zero-Knowledge Guarantee Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#00D4FF]/20 bg-[#081228]/70 px-4 py-2.5 text-[11px] text-[#7B9BB5]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#00D4FF]/20 bg-[#081228]/70 px-4 py-2.5 text-[11px] text-[#00D4FF]">
             <span className="flex items-center gap-2">
               <Lock className="h-3.5 w-3.5 text-[#00FF87]" />
               <span>
@@ -1188,7 +1235,7 @@ export const DsarTrackerModal: React.FC<Props> = ({
               </span>
             </span>
             <span className="font-mono-tech text-[10px] text-[#00D4FF]">
-              LAST SWEEP: {trackerState.lastSweepAt.slice(0, 19).replace('T', ' ')}Z
+              AUDIT: {auditStorage} · LAST SWEEP: {trackerState.lastSweepAt.slice(0, 19).replace('T', ' ')}Z
             </span>
           </div>
         </div>

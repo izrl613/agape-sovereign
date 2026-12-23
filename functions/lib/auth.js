@@ -277,7 +277,7 @@ async function createCustomTokenWithAdminClaim(userId, overrideAuthMethod) {
     const tokenClaims = { authMethod: "passkey" };
     if (isAdmin) {
         tokenClaims.admin = true;
-        firebase_functions_1.logger.info("[authApi] Creating custom token with admin claim for user: " + userId);
+        firebase_functions_1.logger.info("[authApi] Creating custom token with admin claim (uid redacted)");
     }
     // Firebase expects developer claims at the top level of the second argument.
     const developerClaims = Object.assign(Object.assign({}, overrideAuthMethod), tokenClaims);

@@ -172,8 +172,6 @@
         "firebase-debug.log",
         "firebase-debug.*.log",
         "*.local",
-        "firebase-debug.log",
-        "firebase-debug.*.log",
         ".runtimeconfig.json"
       ],
       "predeploy": [
@@ -189,20 +187,18 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
-  "apphosting": [
-    {
-      "backendId": "agape-sovereign",
-      "rootDir": "/",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "firebase-debug.log",
-        "firebase-debug.*.log",
-        "functions"
-      ],
-      "alwaysDeployFromSource": true
-    }
-  ],
+  "apphosting": {
+    "backendId": "agape-sovereign",
+    "rootDir": "/",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "functions"
+    ],
+    "alwaysDeployFromSource": true
+  },
   "emulators": {
     "dataconnect": {
       "dataDir": "dataconnect/.dataconnect/pgliteData",

@@ -106,6 +106,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
 const BTC_RE = /^(bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/;
 const ETH_RE = /^0x[a-fA-F0-9]{40}$/;
+const SOL_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 export function validateEntry(moduleId: string, values: Record<string, string>): string[] {
   const config = MODULE_CONFIGS[moduleId];
@@ -128,8 +129,10 @@ export function validateEntry(moduleId: string, values: Record<string, string>):
   }
   if (moduleId === 'cryptographic') {
     const addr = (values.address ?? '').trim();
-    if (addr && !BTC_RE.test(addr) && !ETH_RE.test(addr)) {
-      errors.push('Wallet Address is not a recognised BTC or ETH public address. Never enter a private key or seed phrase.');
+    const isSolana = values.network === 'Solana';
+    const validAddr = isSolana ? SOL_RE.test(addr) : (BTC_RE.test(addr) || ETH_RE.test(addr));
+    if (addr && !validAddr) {
+      errors.push('Wallet Address is not a recognised BTC, ETH/Polygon, or Solana public address. Never enter a private key or seed phrase.');
     }
     if (/private|seed|mnemonic/i.test(JSON.stringify(values))) {
       errors.push('Refused: this looks like secret key material. Public addresses only.');
@@ -314,11 +317,12 @@ async function verifyBiometric(v: Record<string, string>): Promise<Verification>
     platform = !!(window.PublicKeyCredential &&
       (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()));
   } catch { platform = false; }
+  const selectedAuth = v.authenticatorType || v.type || 'platform authenticator';
   return {
     status: platform ? 'LOCAL_CHECK_PASSED' : 'LOCAL_CHECK_FAILED',
     source: 'WebAuthn API on this device (real capability check)',
     detail: platform
-      ? `This device reports a user-verifying platform authenticator (Face ID / Touch ID / Windows Hello class) — the hardware behind your ${v.type} selection exists here. Raw biometrics are never readable by web apps, by design.`
+      ? `This device reports a user-verifying platform authenticator (Face ID / Touch ID / Windows Hello class) — the hardware behind your ${selectedAuth} selection exists here. Raw biometrics are never readable by web apps, by design.`
       : 'This device/browser reports NO user-verifying platform authenticator. Enrol a passkey on a device with biometrics or use a hardware security key.',
     findings: [{ label: 'Platform authenticator', value: platform ? 'Available' : 'Not available' }],
     checkedAt: now(),
@@ -399,8 +403,9 @@ async function verify(
     }
     case 'legal': {
       const doc = (v.docNumber ?? '').trim();
+      const docType = v.docType || v.idType || 'Document';
       const formatOk =
-        v.idType === 'Passport' ? /^[A-Z0-9]{6,12}$/i.test(doc) : doc.length >= 5;
+        docType === 'Passport' ? /^[A-Z0-9]{6,12}$/i.test(doc) : doc.length >= 5;
       return {
         verification: {
           status: formatOk ? 'LOCAL_CHECK_PASSED' : 'LOCAL_CHECK_FAILED',
@@ -408,7 +413,7 @@ async function verify(
           detail: formatOk
             ? 'Document number format is plausible for the selected type. No government database was queried — none offers a free public verification API — and the number never left this device.'
             : 'Document number format looks unusual for the selected type. Double-check it; the sealed hash binds whatever was entered.',
-          findings: [{ label: 'ID type', value: v.idType }],
+          findings: [{ label: 'ID type', value: docType }],
           checkedAt: now(),
         },
       };

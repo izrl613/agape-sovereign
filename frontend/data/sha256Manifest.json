@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "system": "AGAPE-SOVEREIGN-SHA256ID",
+  "codebaseSha256Id": "1BAC9C6133AA2846A2A4D11AE701C22350895B7A510C00308420274BEEBEEA4C",
+  "directorySha256Id": "A5F7B6E0843E5896D5B71A17B1B52AFDAE5189BD21AE400BF47E418B52B39A0A",
+  "gitRepoSha256Id": "4E75CA2AA9E588DB73473E0F6DFDD5D134F894B25B471CA3A23810DFD43C231E",
+  "modulesSha256Id": "0292BCBB46A2308915EB9AE13A97C99531ABD2DFF6A8FF9D9BA33E43A4CF6B8E",
+  "gitBranch": "main",
+  "gitHeadShort": "cf1a9aad7117",
+  "canonicalFilesHashed": 165,
+  "identityModulesCount": 16,
+  "moduleIds": [
+    "communication",
+    "social",
+    "privacy_reclaim",
+    "legal",
+    "professional",
+    "health",
+    "educational",
+    "network",
+    "cryptographic",
+    "biometric",
+    "reputation",
+    "subscription",
+    "location",
+    "behavioral",
+    "membership",
+    "permissions"
+  ],
+  "denyAllRulesVerified": true,
+  "cleanStatus": "CLEAN"
+}

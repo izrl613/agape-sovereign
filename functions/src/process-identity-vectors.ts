@@ -18,6 +18,8 @@
 import { onRequest } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { initializeApp, getApps } from "firebase-admin/app";
+import { getAppCheck } from "firebase-admin/app-check";
+import { getAuth } from "firebase-admin/auth";
 import crypto from "crypto";
 import express from "express";
 import cors from "cors";
@@ -65,6 +67,35 @@ app.use(rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 }));
+
+// App Check + Firebase Auth gate (fail-closed)
+const appCheck = getAppCheck();
+const auth = getAuth();
+
+app.use(async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  const appCheckToken = req.header("X-Firebase-AppCheck");
+  if (!appCheckToken) {
+    res.status(401).json({ error: "App Check required — bot protection active" });
+    return;
+  }
+  try {
+    await appCheck.verifyToken(appCheckToken);
+  } catch {
+    res.status(401).json({ error: "Invalid App Check token" });
+    return;
+  }
+  const authHeader = req.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    await auth.verifyIdToken(authHeader.slice("Bearer ".length));
+    next();
+  } catch {
+    res.status(401).json({ error: "Invalid authentication token" });
+  }
+});
 
 // ── 16 Identity Vector Agent Configurations ──────────────────────────────────
 //
@@ -407,9 +438,11 @@ Output ONLY the JSON object.`;
       const stabilityIndex = llmOutput.stabilityIndex || { activeModules: 0, criticalFindings: 0, stabilityScore: 0 };
       const activeModulesCount = agentResults.length;
       const criticalFindingsCount = agentResults.reduce((sum, r) => sum + r.counts.nuked, 0);
-      const stabilityScore = Math.round((activeModulesCount / 16) * 100);
+      const stabilityScore = Number.isFinite(Number(stabilityIndex.stabilityScore)) && Number(stabilityIndex.stabilityScore) > 0
+        ? Math.round(Number(stabilityIndex.stabilityScore))
+        : Math.round((activeModulesCount / 16) * 100);
       const sovereignAuditScore = Math.round(
-        (stabilityIndex * (1 / Math.max((financialRisk.totalRiskScore || 0) + 1, 0.1)) * 75) * 100
+        (stabilityScore * (1 / Math.max((financialRisk.totalRiskScore || 0) + 1, 0.1)) * 75) * 100
       ) / 100;
 
       auditReport = {

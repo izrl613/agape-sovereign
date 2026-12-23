@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ShieldCheck, Lock, Hash, SearchCheck, Stamp, ArrowLeft, Download } from 'lucide-react';
+import { ShieldCheck, Lock, Hash, SearchCheck, Stamp, ArrowLeft, Download, FileSignature } from 'lucide-react';
 import { NEON } from '../theme';
 import { MODULE_CONFIGS } from '../module-config';
 import { useSovereign } from '../context/SovereignContext';
@@ -11,6 +11,7 @@ import {
 } from '../services/moduleAgents';
 import { Sha256Badge } from './Sha256Badge';
 import { ModuleSplash } from './ModuleSplash';
+import { DsarTrackerModal } from './DsarTrackerModal';
 import { CLASSIFICATION_META, classifyVerification } from '../services/classification';
 
 interface Props {
@@ -41,6 +42,7 @@ export const ModuleInterface: React.FC<Props> = ({ moduleId, onBack }) => {
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ModuleReceipt | null>(null);
   const [artefact, setArtefact] = useState<{ filename: string; text: string } | null>(null);
+  const [showDsarTracker, setShowDsarTracker] = useState(false);
 
   const priorReceipts = useMemo(
     () => receipts.filter((r) => r.moduleId === moduleId),
@@ -256,9 +258,20 @@ export const ModuleInterface: React.FC<Props> = ({ moduleId, onBack }) => {
             </div>
           ))}
           {artefact && (
-            <button type="button" onClick={downloadArtefact} style={{ marginTop: 14, display: 'inline-flex', gap: 7, alignItems: 'center', padding: '10px 18px', borderRadius: 9, border: `1px solid ${NEON.blue}`, background: 'rgba(0,212,255,0.1)', color: NEON.blue, cursor: 'pointer', fontFamily: "'Orbitron', monospace", fontSize: '0.68rem', fontWeight: 700 }}>
-              <Download size={13} /> DOWNLOAD ERASURE LETTER (.TXT)
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+              <button type="button" onClick={downloadArtefact} style={{ display: 'inline-flex', gap: 7, alignItems: 'center', padding: '10px 18px', borderRadius: 9, border: `1px solid ${NEON.blue}`, background: 'rgba(0,212,255,0.1)', color: NEON.blue, cursor: 'pointer', fontFamily: "'Orbitron', monospace", fontSize: '0.68rem', fontWeight: 700 }}>
+                <Download size={13} /> DOWNLOAD ERASURE LETTER (.TXT)
+              </button>
+              {moduleId === 'privacy_reclaim' && (
+                <button
+                  type="button"
+                  onClick={() => setShowDsarTracker(true)}
+                  style={{ display: 'inline-flex', gap: 7, alignItems: 'center', padding: '10px 18px', borderRadius: 9, border: `1px solid ${NEON.green}`, background: 'rgba(0,255,135,0.1)', color: NEON.green, cursor: 'pointer', fontFamily: "'Orbitron', monospace", fontSize: '0.68rem', fontWeight: 700 }}
+                >
+                  <FileSignature size={13} /> TRACK DSAR / ART. 17 DEADLINE
+                </button>
+              )}
+            </div>
           )}
         </section>
       )}
@@ -283,6 +296,14 @@ export const ModuleInterface: React.FC<Props> = ({ moduleId, onBack }) => {
             </div>
           ))}
         </section>
+      )}
+
+      {moduleId === 'privacy_reclaim' && (
+        <DsarTrackerModal
+          open={showDsarTracker}
+          onClose={() => setShowDsarTracker(false)}
+          initialBroker={values.broker}
+        />
       )}
     </div>
   );

@@ -42,7 +42,7 @@ export interface ModuleReceiptAttestation {
   body: ModuleReceiptBody;
 }
 
-const HEX64 = /^[0-9a-f]{64}$/;
+const HEX64 = /^[0-9a-f]{64}$/i;
 
 function sortJsonValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortJsonValue);

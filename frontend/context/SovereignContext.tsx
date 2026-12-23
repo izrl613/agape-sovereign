@@ -20,7 +20,7 @@ import {
   sovereignIdFor,
   sha256Hex,
   unwrapDEKFromPasskey,
-  unwrapDEKFromRecoveryCode,
+  rewrapDEKFromRecoveryCode,
   generateDEK,
   wrapDEKWithPasskey,
   wrapDEKWithRecoveryCode,
@@ -132,8 +132,10 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
       const { passkeyWrap, recoveryCodeWrap } = snap.data();
       if (recoveryCodeInput && recoveryCodeWrap) {
         try {
-          const restored = await unwrapDEKFromRecoveryCode(recoveryCodeInput.trim(), recoveryCodeWrap);
-          const refreshedDeviceWrap = await wrapDEKWithPasskey(restored);
+          const { dek: restored, passkeyWrap: refreshedDeviceWrap } = await rewrapDEKFromRecoveryCode(
+            recoveryCodeInput.trim(),
+            recoveryCodeWrap,
+          );
           await setDoc(docRef, { passkeyWrap: refreshedDeviceWrap }, { merge: true });
           dekRef.current = restored;
           setDek(restored);

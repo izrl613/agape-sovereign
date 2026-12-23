@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { SovereignProvider, useSovereign } from './context/SovereignContext';
 import { HomePage } from './components/HomePage';
-import { LoginPage } from './components/LoginPage';
+import { TriFoldAuthGateway, type AuthFold } from './components/TriFoldAuthGateway';
 import { ZkFooter } from './components/ZkFooter';
 import { DashboardView } from './components/DashboardView';
 import { TopHeader } from './components/TopHeader';
@@ -79,6 +79,7 @@ const AppContent: React.FC = () => {
   const [activeModule, setActiveModule] = useState<string | null>(initial.moduleId);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [loginFold, setLoginFold] = useState<AuthFold>('GOOGLE');
 
   const navigate = (next: AppView, moduleId: string | null = null) => {
     setView(next);
@@ -139,11 +140,12 @@ const AppContent: React.FC = () => {
     );
   }
 
-  // Signed out views: Home Landing Page or Login Portal
+  // Signed out views: Home Landing Page or Tri-Fold Login Portal
   if (!user) {
     if (view === 'LOGIN') {
       return (
-        <LoginPage
+        <TriFoldAuthGateway
+          initialFold={loginFold}
           onSuccess={() => navigate('DASHBOARD')}
           onNavigateHome={() => navigate('HOME')}
         />
@@ -151,10 +153,22 @@ const AppContent: React.FC = () => {
     }
     return (
       <HomePage
-        onBegin={() => navigate('LOGIN')}
-        onLoginGoogle={() => navigate('LOGIN')}
-        onLoginPasskey={() => navigate('LOGIN')}
-        onLoginAnon={() => navigate('LOGIN')}
+        onBegin={() => {
+          setLoginFold('GOOGLE');
+          navigate('LOGIN');
+        }}
+        onLoginGoogle={() => {
+          setLoginFold('GOOGLE');
+          navigate('LOGIN');
+        }}
+        onLoginPasskey={() => {
+          setLoginFold('PASSKEY');
+          navigate('LOGIN');
+        }}
+        onLoginAnon={() => {
+          setLoginFold('ANON');
+          navigate('LOGIN');
+        }}
         onOpenAlpha={() => navigate('ALPHA')}
       />
     );
@@ -191,6 +205,7 @@ const AppContent: React.FC = () => {
                 onSelectModule={(id) => navigate('MODULE', id)}
                 onOpenDignity={() => navigate('DIGNITY')}
                 onOpenPipeline={() => navigate('PIPELINE')}
+                onOpenThreatRadar={() => navigate('THREAT_RADAR')}
                 onOpenAlpha={() => navigate('ALPHA')}
               />
             )}
@@ -209,7 +224,9 @@ const AppContent: React.FC = () => {
               <PipelineView onOpenReport={() => navigate('REPORT')} />
             )}
             {view === 'LIVE_OPS' && <LiveOpsView />}
-            {view === 'THREAT_RADAR' && <ThreatRadarView />}
+            {view === 'THREAT_RADAR' && (
+              <ThreatRadarView onSelectModule={(id) => navigate('MODULE', id)} />
+            )}
             {view === 'POLICY' && <PolicySchedulerPanel />}
             {view === 'REPORT' && <ReportView />}
             {view === 'ACCOUNTS' && <AccountExplorerView />}
