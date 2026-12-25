@@ -377,5 +377,21 @@
 
 ---
 
+## [2026-12-25] Outbound Signed Webhook Delivery
+
+### Added
+- `functions/src/webhookDelivery.ts`: metadata-only event fan-out with HMAC-SHA256 signatures (`t=,v1=`), constant-time verification, HTTPS/SSRF URL guard, 15 deliveries/minute cap, bounded retries (+1m/+5m/+15m), and Firestore delivery audit log.
+- Admin-only endpoint management on `authApi`: `GET/POST/DELETE /api/auth/webhooks` (requires server-side `admin: true` claim; secret returned once).
+- Events emitted: `auth.passkey.registered`, `auth.passkey.verified`, `architect.synthesis.completed`; retries processed by `autonomousEngineeringSync`.
+- Explicit default-deny Firestore rules for `webhookEndpoints` and `webhookDeliveries`.
+- Docs: `docs/WEBHOOK_DELIVERY.md`, `wiki/Webhooks.md`, sidebar and home links.
+- Tests: `tests/webhook-delivery.test.ts` (PII stripping, signing/tamper/replay, SSRF guard, retry policy).
+
+### Verified
+- `npm --prefix functions run lint` — PASS · `npm --prefix functions run build` — PASS
+- `npm test` — 6 files / 32 tests PASS
+
+---
+
 _This CHANGELOG is auto-maintained. Updates are committed as part of the daily autonomous compliance workflow._
 _Last updated: 2026-12-25_

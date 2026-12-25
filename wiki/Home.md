@@ -36,6 +36,7 @@ Built entirely on **Firebase free-tier infrastructure** + **Google AI services**
 | [[Deployment]] | Complete deployment and configuration guide |
 | [[Integration-Guide]] | Developer technical reference |
 | [[Security]] | Zero-knowledge security model and policies |
+| [[Webhooks]] | Signed, metadata-only outbound event delivery |
 | [[Local-LLM-PWA]] | Offline AI chat component — Ollama + Genkit |
 | [[Agent-System]] | Multi-agent system, MCP server, orchestration |
 | [[Sovereign-Agents]] | Orchestration framework: 5 specialized agent personas & mandates |

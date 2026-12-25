@@ -15,6 +15,7 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-25 | `feat` | Added outbound HMAC-SHA256-signed, metadata-only webhook delivery with admin API, SSRF guard, 15/min cap, retries, Firestore deny rules, `Webhooks` wiki page, and 10 tests (32 total) |
 | 2026-12-25 | `refactor` | Replaced Tri-Fold Auth Gateway with a simpler single-card `/login` portal (Google, Passkey, Register Passkey, Guest) and removed the tri-fold component/CSS; lint, typecheck, 27 tests and both builds pass |
 | 2026-12-25 | `docs` | Production phase pass (2026-12-25): 27 tests / 5 files, typecheck, lint, frontend build, functions build/typecheck, plugin verification, secure scan all green; no code changes required |
 | 2026-12-24 | `feat` | Privacy Cleaner: new `frontend/services/privacyCleanerService.ts` and `frontend/components/PrivacyCleanerView.tsx`, wired into the CLEANER view, `/dashboard/cleaner` route, LeftNav, and Dashboard quick action; air-gap lock screen wiring via `airGated`/`lockdownReceipt` from SovereignContext; Threat Radar countermeasure log dedupe; `functions/lib/process-identity-vectors.js` regenerated from src (App Check + Firebase Auth fail-closed gate, stabilityScore fix) |

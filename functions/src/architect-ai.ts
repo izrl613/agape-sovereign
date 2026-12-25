@@ -2,6 +2,7 @@
 import {onRequest} from "firebase-functions/v2/https";
 import {logger} from "firebase-functions";
 import {defineString} from "firebase-functions/params";
+import {emitWebhookEvent} from "./webhookDelivery";
 
 /**
  * Architect AI runs on the Gemini free tier (zero marginal cost).
@@ -198,6 +199,11 @@ architectRouter.post("/", architectLimiter, async (req: Request, res: Response) 
     }
 
     res.json({reply, uid, model: GEMINI_MODEL});
+    void emitWebhookEvent({
+      type: "architect.synthesis.completed",
+      subject: uid,
+      metadata: {receiptCount: receipts.length, model: GEMINI_MODEL},
+    }).catch((err) => logger.error("Webhook emit failed (architect.synthesis.completed):", err));
   } catch (error) {
     logger.error("Architect AI Error:", error);
     const message = error instanceof Error ? error.message : "Internal Server Error";

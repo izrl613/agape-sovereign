@@ -24,6 +24,7 @@ const express_rate_limit_1 = require("express-rate-limit");
 const helmet_1 = __importDefault(require("helmet"));
 const error_reporting_1 = require("@google-cloud/error-reporting");
 const server_1 = require("@simplewebauthn/server");
+const webhookDelivery_1 = require("./webhookDelivery");
 // Admin is initialized once in index.ts; guard against re-init
 if (!(0, app_1.getApps)().length) {
     (0, app_1.initializeApp)();
@@ -692,6 +693,11 @@ router.post("/verify-registration", strictLimiter, async (req, res) => {
             }
             const customToken = await createCustomTokenWithAdminClaim(userId, { authMethod: "passkey" });
             res.clearCookie("__session", { path: "/" });
+            void (0, webhookDelivery_1.emitWebhookEvent)({
+                type: "auth.passkey.registered",
+                subject: userId,
+                metadata: { mode: "fido2-assertion", credentialType: credentialDeviceType },
+            }).catch((err) => firebase_functions_1.logger.error("Webhook emit failed (passkey.registered):", err));
             if (body.email) {
                 try {
                     await db.collection("passkey_challenges").doc(normalizeEmail(body.email)).delete();
@@ -986,6 +992,11 @@ router.post("/verify-login", strictLimiter, async (req, res) => {
             });
             const customToken = await createCustomTokenWithAdminClaim(userId, { authMethod: "passkey" });
             res.clearCookie("__session", { path: "/" });
+            void (0, webhookDelivery_1.emitWebhookEvent)({
+                type: "auth.passkey.verified",
+                subject: userId,
+                metadata: { mode: "fido2-assertion" },
+            }).catch((err) => firebase_functions_1.logger.error("Webhook emit failed (passkey.verified):", err));
             let resolvedEmail = "";
             try {
                 const uSnap = await db.collection("users").doc(userId).get();
@@ -1084,6 +1095,7 @@ router.delete("/passkeys/:credentialId", strictLimiter, async (req, res) => {
         res.status(500).json({ error: "Failed to delete passkey" });
     }
 });
+(0, webhookDelivery_1.attachWebhookAdminRoutes)(router);
 // Mount router at / (direct URL) and /api/auth (Hosting rewrite)
 exports.authApp.use("/", router);
 /**

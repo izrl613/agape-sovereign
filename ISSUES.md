@@ -13,6 +13,12 @@
 
 ---
 
+## ✅ Resolved 2026-12-25
+
+- **Outbound webhook delivery**: signed metadata-only fan-out implemented with admin-only registration, HTTPS/SSRF guard, 15 RPM cap, bounded retries, audit log, and tests.
+
+---
+
 ## ✅ Resolved 2026-12-21
 
 - **Functions build regression**: leftover `repository` constant in `engineering-sync.ts` failed `noUnusedLocals`; removed, and the existing `MAX_RECORDS` cap now drives all provider queries. All gates green.
