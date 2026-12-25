@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { SovereignProvider, useSovereign } from './context/SovereignContext';
 import { HomePage } from './components/HomePage';
-import { TriFoldAuthGateway, type AuthFold } from './components/TriFoldAuthGateway';
+import { LoginPage } from './components/LoginPage';
 import { ZkFooter } from './components/ZkFooter';
 import { DashboardView } from './components/DashboardView';
 import { TopHeader } from './components/TopHeader';
@@ -82,7 +82,6 @@ const AppContent: React.FC = () => {
   const [activeModule, setActiveModule] = useState<string | null>(initial.moduleId);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [loginFold, setLoginFold] = useState<AuthFold>('GOOGLE');
 
   const navigate = (next: AppView, moduleId: string | null = null) => {
     setView(next);
@@ -143,12 +142,11 @@ const AppContent: React.FC = () => {
     );
   }
 
-  // Signed out views: Home Landing Page or Tri-Fold Login Portal
+  // Signed out views: Home Landing Page or simple Login Portal
   if (!user) {
     if (view === 'LOGIN') {
       return (
-        <TriFoldAuthGateway
-          initialFold={loginFold}
+        <LoginPage
           onSuccess={() => navigate('DASHBOARD')}
           onNavigateHome={() => navigate('HOME')}
         />
@@ -156,22 +154,10 @@ const AppContent: React.FC = () => {
     }
     return (
       <HomePage
-        onBegin={() => {
-          setLoginFold('GOOGLE');
-          navigate('LOGIN');
-        }}
-        onLoginGoogle={() => {
-          setLoginFold('GOOGLE');
-          navigate('LOGIN');
-        }}
-        onLoginPasskey={() => {
-          setLoginFold('PASSKEY');
-          navigate('LOGIN');
-        }}
-        onLoginAnon={() => {
-          setLoginFold('ANON');
-          navigate('LOGIN');
-        }}
+        onBegin={() => navigate('LOGIN')}
+        onLoginGoogle={() => navigate('LOGIN')}
+        onLoginPasskey={() => navigate('LOGIN')}
+        onLoginAnon={() => navigate('LOGIN')}
         onOpenAlpha={() => navigate('ALPHA')}
       />
     );

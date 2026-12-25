@@ -364,5 +364,18 @@
 
 ---
 
+## [2026-12-25] Simplified `/login` Portal
+
+### Changed
+- Replaced the Tri-Fold Auth Gateway with a single-card `LoginPage` (`frontend/components/LoginPage.tsx`, wired in `frontend/App.tsx`): Google, Passkey (optional email), Register Passkey, and Guest, with honest error messages and the existing neon theme.
+- Removed `frontend/components/TriFoldAuthGateway.tsx` and `TriFoldAuthGateway.css`.
+
+### Verified
+- `npm run lint` — PASS · `npm run typecheck` — PASS · `npm test` — 5 files / 27 tests PASS
+- `npm run build` (frontend) — PASS · `npm --prefix functions run build` — PASS
+- Built bundle smoke check: single-card login strings present, no tri-fold gateway strings.
+
+---
+
 _This CHANGELOG is auto-maintained. Updates are committed as part of the daily autonomous compliance workflow._
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-25_
