@@ -23,6 +23,8 @@ exports.calculateSovereignScore = calculateSovereignScore;
 const https_1 = require("firebase-functions/v2/https");
 const firebase_functions_1 = require("firebase-functions");
 const app_1 = require("firebase-admin/app");
+const app_check_1 = require("firebase-admin/app-check");
+const auth_1 = require("firebase-admin/auth");
 const crypto_1 = __importDefault(require("crypto"));
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
@@ -68,6 +70,35 @@ app.use((0, express_rate_limit_1.rateLimit)({
     standardHeaders: true,
     legacyHeaders: false,
 }));
+// App Check + Firebase Auth gate (fail-closed)
+const appCheck = (0, app_check_1.getAppCheck)();
+const auth = (0, auth_1.getAuth)();
+app.use(async (req, res, next) => {
+    const appCheckToken = req.header("X-Firebase-AppCheck");
+    if (!appCheckToken) {
+        res.status(401).json({ error: "App Check required — bot protection active" });
+        return;
+    }
+    try {
+        await appCheck.verifyToken(appCheckToken);
+    }
+    catch (_a) {
+        res.status(401).json({ error: "Invalid App Check token" });
+        return;
+    }
+    const authHeader = req.get("authorization");
+    if (!(authHeader === null || authHeader === void 0 ? void 0 : authHeader.startsWith("Bearer "))) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+    }
+    try {
+        await auth.verifyIdToken(authHeader.slice("Bearer ".length));
+        next();
+    }
+    catch (_b) {
+        res.status(401).json({ error: "Invalid authentication token" });
+    }
+});
 // Define all 16 agent configs (canonical order from AgentRegistry)
 // Weights total exactly 1.0 (100%). No simulated data.
 const AGENT_CONFIGS = [
@@ -306,8 +337,10 @@ Output ONLY the JSON object.`;
             const stabilityIndex = llmOutput.stabilityIndex || { activeModules: 0, criticalFindings: 0, stabilityScore: 0 };
             const activeModulesCount = agentResults.length;
             const criticalFindingsCount = agentResults.reduce((sum, r) => sum + r.counts.nuked, 0);
-            const stabilityScore = Math.round((activeModulesCount / 16) * 100);
-            const sovereignAuditScore = Math.round((stabilityIndex * (1 / Math.max((financialRisk.totalRiskScore || 0) + 1, 0.1)) * 75) * 100) / 100;
+            const stabilityScore = Number.isFinite(Number(stabilityIndex.stabilityScore)) && Number(stabilityIndex.stabilityScore) > 0
+                ? Math.round(Number(stabilityIndex.stabilityScore))
+                : Math.round((activeModulesCount / 16) * 100);
+            const sovereignAuditScore = Math.round((stabilityScore * (1 / Math.max((financialRisk.totalRiskScore || 0) + 1, 0.1)) * 75) * 100) / 100;
             auditReport = {
                 status: "SUCCESS",
                 sha256Id,

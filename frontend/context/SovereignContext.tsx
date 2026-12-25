@@ -58,6 +58,8 @@ interface SovereignContextType {
    * only and must be shown to the user once, then cleared (never logged).
    */
   recoveryCode: string | null;
+  airGapped: boolean;
+  lockdownReceipt: { receipt: string; firestorePersisted: boolean; steps: string[] } | null;
   acknowledgeRecoveryCode: () => void;
   beginGateway: () => void;
   cancelGateway: () => Promise<void>;
@@ -690,6 +692,8 @@ export const SovereignProvider: React.FC<{ children: ReactNode }> = ({ children 
         googleAccessToken,
         dek,
         recoveryCode,
+        airGapped,
+        lockdownReceipt,
         acknowledgeRecoveryCode,
         beginGateway,
         cancelGateway,

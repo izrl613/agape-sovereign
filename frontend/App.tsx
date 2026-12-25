@@ -23,10 +23,11 @@ const LiveOpsView = lazy(() => import('./components/LiveOpsView').then((m) => ({
 const AdminPortal = lazy(() => import('./components/AdminPortal').then((m) => ({ default: m.AdminPortal })));
 const ProfilePanel = lazy(() => import('./components/ProfilePanel').then((m) => ({ default: m.ProfilePanel })));
 const ThreatRadarView = lazy(() => import('./components/ThreatRadarView').then((m) => ({ default: m.ThreatRadarView })));
+const PrivacyCleanerView = lazy(() => import('./components/PrivacyCleanerView').then((m) => ({ default: m.PrivacyCleanerView })));
 const EngineeringCenterView = lazy(() => import('./components/EngineeringCenterView').then((m) => ({ default: m.EngineeringCenterView })));
 const PolicySchedulerPanel = lazy(() => import('./components/PolicySchedulerPanel').then((m) => ({ default: m.PolicySchedulerPanel })));
 
-export type AppView = 'HOME' | 'LOGIN' | 'DASHBOARD' | 'LIVE_OPS' | 'THREAT_RADAR' | 'POLICY' | 'MODULE' | 'ARCHITECT' | 'DIGNITY' | 'PIPELINE' | 'REPORT' | 'ACCOUNTS' | 'ENGINEERING' | 'ALPHA' | 'TERMS' | 'PRIVACY' | 'CONTACT';
+export type AppView = 'HOME' | 'LOGIN' | 'DASHBOARD' | 'LIVE_OPS' | 'THREAT_RADAR' | 'CLEANER' | 'POLICY' | 'MODULE' | 'ARCHITECT' | 'DIGNITY' | 'PIPELINE' | 'REPORT' | 'ACCOUNTS' | 'ENGINEERING' | 'ALPHA' | 'TERMS' | 'PRIVACY' | 'CONTACT';
 
 function pathFor(view: AppView, moduleId: string | null): string {
   if (view === 'HOME') return '/';
@@ -38,6 +39,7 @@ function pathFor(view: AppView, moduleId: string | null): string {
   if (view === 'MODULE' && moduleId) return `/dashboard/${moduleId}`;
   if (view === 'LIVE_OPS') return '/dashboard/live-ops';
   if (view === 'THREAT_RADAR') return '/dashboard/threat-radar';
+  if (view === 'CLEANER') return '/dashboard/cleaner';
   if (view === 'POLICY') return '/dashboard/policy';
   if (view === 'ARCHITECT') return '/dashboard/architect';
   if (view === 'DIGNITY') return '/dashboard/dignity';
@@ -59,6 +61,7 @@ function viewFromPath(): { view: AppView; moduleId: string | null } {
   if (parts[0] === 'dashboard') {
     if (parts[1] === 'live-ops') return { view: 'LIVE_OPS', moduleId: null };
     if (parts[1] === 'threat-radar') return { view: 'THREAT_RADAR', moduleId: null };
+    if (parts[1] === 'cleaner') return { view: 'CLEANER', moduleId: null };
     if (parts[1] === 'policy') return { view: 'POLICY', moduleId: null };
     if (parts[1] === 'architect') return { view: 'ARCHITECT', moduleId: null };
     if (parts[1] === 'dignity') return { view: 'DIGNITY', moduleId: null };
@@ -206,6 +209,7 @@ const AppContent: React.FC = () => {
                 onOpenDignity={() => navigate('DIGNITY')}
                 onOpenPipeline={() => navigate('PIPELINE')}
                 onOpenThreatRadar={() => navigate('THREAT_RADAR')}
+                onOpenCleaner={() => navigate('CLEANER')}
                 onOpenAlpha={() => navigate('ALPHA')}
               />
             )}
@@ -226,6 +230,9 @@ const AppContent: React.FC = () => {
             {view === 'LIVE_OPS' && <LiveOpsView />}
             {view === 'THREAT_RADAR' && (
               <ThreatRadarView onSelectModule={(id) => navigate('MODULE', id)} />
+            )}
+            {view === 'CLEANER' && (
+              <PrivacyCleanerView onSelectModule={(id) => navigate('MODULE', id)} />
             )}
             {view === 'POLICY' && <PolicySchedulerPanel />}
             {view === 'REPORT' && <ReportView />}

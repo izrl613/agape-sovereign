@@ -9,7 +9,7 @@ import {
   isFrontendDailyScheduleDue,
   runFrontendSmartResolveScan,
 } from '../services/smartResolveService';
-import { Sparkles, X, Scale, Cpu, FileSignature, Radar } from 'lucide-react';
+import { Sparkles, X, Scale, Cpu, FileSignature, Radar, ShieldCheck } from 'lucide-react';
 import { SovereignScoreRing } from './ui';
 import { DsarTrackerModal } from './DsarTrackerModal';
 import { useSovereign } from '../context/SovereignContext';
@@ -23,6 +23,7 @@ interface Props {
   onOpenDignity?: () => void;
   onOpenPipeline?: () => void;
   onOpenThreatRadar?: () => void;
+  onOpenCleaner?: () => void;
   onOpenAlpha?: () => void;
 }
 
@@ -45,6 +46,7 @@ export const DashboardView: React.FC<Props> = ({
   onOpenDignity,
   onOpenPipeline,
   onOpenThreatRadar,
+  onOpenCleaner,
   onOpenAlpha,
 }) => {
   const { user, sessionEntries } = useSovereign();
@@ -165,6 +167,19 @@ export const DashboardView: React.FC<Props> = ({
                 }}
               >
                 <Radar size={13} /> THREAT RADAR
+              </button>
+            )}
+            {onOpenCleaner && (
+              <button
+                type="button"
+                onClick={onOpenCleaner}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 9,
+                  border: `1px solid ${NEON.green}66`, background: 'rgba(0,255,135,0.08)', color: NEON.green,
+                  fontFamily: "'Orbitron', monospace", fontSize: '0.65rem', fontWeight: 700, cursor: 'pointer',
+                }}
+              >
+                <ShieldCheck size={13} /> PRIVACY CLEANER
               </button>
             )}
             <button
