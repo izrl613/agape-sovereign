@@ -1,7 +1,7 @@
 # Agape Sovereign — Full Journey Changelog
 
 > _From Project Genesis to v2.0 — every commit, issue, and milestone documented._
-> _Repo created: 2026-04-20 · Last updated: 2026-12-25_
+> _Repo created: 2026-04-20 · Last updated: 2026-12-26_
 
 ---
 
@@ -15,7 +15,8 @@
 
 | Date | Type | Description |
 |------|------|-------------|
-| 2026-12-25 | `feat` | Added foundation files for 16-vector schema, UI enforcement, quota monitoring, security verification, and MCP audit tool (`REFACTOR_PLAN.md`, `docs/corpus/16-vector-schema.md`, `frontend/services/identityVectors.ts`, `frontend/services/quotaMonitor.ts`, `frontend/services/verification-test.ts`, `frontend/theme/enforcement.ts`, `mcp-server/audit-tool.ts`) |
+| 2026-12-25 | `feat` | Added foundation files for 16-vector schema, UI enforcement, quota monitoring, security verification, and MCP audit tool (`REFACTOR_PLAN.md`, `docs/corpus/16-vector-schema.md`, `frontend/theme/enforcement.ts`, `mcp-server/audit-tool.ts`) |
+| 2026-12-26 | `fix` | Removed broken, unreferenced foundation files frontend/services/identityVectors.ts, frontend/services/quotaMonitor.ts, and frontend/services/verification-test.ts; frontend typecheck clean |
 | 2026-12-25 | `feat` | Added outbound HMAC-SHA256-signed, metadata-only webhook delivery with admin API, SSRF guard, 15/min cap, retries, Firestore deny rules, `Webhooks` wiki page, and 10 tests (32 total) |
 | 2026-12-25 | `refactor` | Replaced Tri-Fold Auth Gateway with a simpler single-card `/login` portal (Google, Passkey, Register Passkey, Guest) and removed the tri-fold component/CSS; lint, typecheck, 27 tests and both builds pass |
 | 2026-12-25 | `docs` | Production phase pass (2026-12-25): 27 tests / 5 files, typecheck, lint, frontend build, functions build/typecheck, plugin verification, secure scan all green; no code changes required |
