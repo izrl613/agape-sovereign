@@ -34,7 +34,6 @@ function describeError(err: unknown): string {
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome }) => {
   const { loginWithGoogle, loginWithPasskey, registerPasskey, loginGuest } = useSovereign();
-  const [email, setEmail] = useState('');
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,26 +106,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome 
           </p>
         </div>
 
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email (optional for passkey)"
-          aria-label="Email address"
-          style={{
-            width: '100%',
-            boxSizing: 'border-box',
-            padding: '11px 13px',
-            marginBottom: 12,
-            borderRadius: 8,
-            border: `1px solid ${NEON.border}`,
-            background: NEON.surface,
-            color: NEON.text,
-            fontFamily: FONTS.mono,
-            fontSize: '0.82rem',
-          }}
-        />
-
         <div style={{ display: 'grid', gap: 10 }}>
           <ActionButton color={NEON.blue} busy={busy === 'google'} disabled={busy !== null}
             onClick={() => void run('google', loginWithGoogle)}>
@@ -134,16 +113,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateHome 
           </ActionButton>
 
           <ActionButton color={NEON.magenta} busy={busy === 'passkey'} disabled={busy !== null}
-            onClick={() => void run('passkey', () => loginWithPasskey(email.trim() || undefined))}>
+            onClick={() => void run('passkey', () => loginWithPasskey())}>
             <Fingerprint size={16} /> Sign in with Passkey
           </ActionButton>
 
-          {email.trim() && (
-            <ActionButton color={NEON.orange} busy={busy === 'register'} disabled={busy !== null}
-              onClick={() => void run('register', () => registerPasskey(email.trim()))}>
-              <KeyRound size={15} /> Register Passkey for {email.trim()}
-            </ActionButton>
-          )}
+          <ActionButton color={NEON.orange} busy={busy === 'register'} disabled={busy !== null}
+            onClick={() => void run('register', () => {
+              const deviceId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+                ? crypto.randomUUID().slice(0, 8)
+                : Math.random().toString(36).slice(2, 10);
+              return registerPasskey(`device-${deviceId}@device.sovereign.local`);
+            })}>
+            <KeyRound size={15} /> Register Passkey on This Device
+          </ActionButton>
 
           <ActionButton color={NEON.textMuted} busy={busy === 'guest'} disabled={busy !== null}
             onClick={() => void run('guest', loginGuest)}>

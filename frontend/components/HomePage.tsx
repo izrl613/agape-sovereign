@@ -789,6 +789,40 @@ export const HomePage: React.FC<HomePageProps> = ({
           0%, 100% { opacity: 1; transform: scale(1); }
           50% { opacity: 0.4; transform: scale(0.85); }
         }
+        .home-container :is(button, a):focus-visible {
+          outline: 2px solid #00d4ff;
+          outline-offset: 4px;
+        }
+        .home-container :is(.btn-google-pill, .btn-passkey-pill, .btn-anon-pill) {
+          min-height: 44px;
+          justify-content: center;
+        }
+        .home-container :is(.btn-google-pill, .btn-passkey-pill, .btn-anon-pill):hover {
+          background: #0b1020;
+          border-color: currentColor;
+          box-shadow: 0 0 14px rgba(0, 212, 255, 0.16);
+        }
+        @media (max-width: 640px) {
+          .home-header { gap: 12px; }
+          .header-actions { width: 100%; flex-wrap: wrap; }
+          .header-actions button { min-height: 44px; }
+          .secure-badge { display: none; }
+          .hero-content { padding: 36px 16px; }
+          .hero-eyebrow { letter-spacing: 0.06em; line-height: 1.5; }
+          .secondary-ctas { width: 100%; display: grid; grid-template-columns: 1fr; }
+          .btn-primary-cta { width: 100%; justify-content: center; padding: 16px; }
+          .zk-bar { max-width: 100%; flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+          .modules-grid, .pillars-grid { grid-template-columns: minmax(0, 1fr); }
+          .guarantee-strip { padding: 18px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .home-container *, .home-container *::before, .home-container *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+          }
+        }
       `}</style>
     </div>
   );
