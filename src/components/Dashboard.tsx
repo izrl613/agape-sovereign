@@ -531,7 +531,7 @@ export const Dashboard = () => {
             🧠 REVIEW EVIDENCE & BUILD REPORT
           </motion.button>
           <motion.button
-            whileHover={{ scale: 1.02, boxShadow: `0 0 30px ${NEON.blue}44` }
+            whileHover={{ scale: 1.02, boxShadow: `0 0 30px ${NEON.blue}44` }}
             whileTap={{ scale: 0.98 }}
             onClick={handleKnoxAll}
             disabled={isScanning}

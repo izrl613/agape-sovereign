@@ -15,6 +15,7 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-29 | `fix` | HomePage: category filter buttons expose aria-pressed/title and a role="status" filter summary; module cards converted to real buttons with CSS reset. ModuleSplash: dialog wired with aria-labelledby, scrollable via maxHeight/overflowY, focus-visible and prefers-reduced-motion CSS. src/components/Dashboard.tsx: trailing whitespace fix |
 | 2026-12-29 | `docs` | Production phase pass (2026-12-29): 32 tests / 6 files, typecheck, lint, frontend build, plugin verification, secure scan all green; no code changes required |
 | 2026-12-28 | `docs` | Production phase pass (2026-12-28): 32 tests / 6 files, typecheck, lint, frontend build, plugin verification, secure scan all green; no code changes required |
 | 2026-12-27 | `fix` | LoginPage: removed the optional email input and dead email state; passkey login no longer requires an email, "Register Passkey" always shows using a device-generated pseudo-email; HomePage: focus-visible outline, 44px touch targets, responsive tweaks, prefers-reduced-motion CSS |

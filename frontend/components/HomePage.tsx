@@ -204,10 +204,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               Every vector is guarded by an autonomous Module Agent executing real cryptographic sealing.
             </p>
 
-            <div className="category-filters">
+            <div className="category-filters" role="group" aria-label="Filter modules by category">
               <button
                 type="button"
                 className={`cat-btn ${activeCategory === 'ALL' ? 'active' : ''}`}
+                aria-pressed={activeCategory === 'ALL'}
                 onClick={() => setActiveCategory('ALL')}
               >
                 ALL 16 VECTORS
@@ -217,6 +218,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   key={cat}
                   type="button"
                   className={`cat-btn ${activeCategory === cat ? 'active' : ''}`}
+                  aria-pressed={activeCategory === cat}
+                  title={CATEGORY_NAMES[cat]}
                   onClick={() => setActiveCategory(cat)}
                 >
                   CATEGORY {cat}
@@ -225,24 +228,27 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
+          <p className="filter-summary" role="status">
+            {activeCategory === 'ALL' ? 'All categories' : CATEGORY_NAMES[activeCategory]} · {filteredModules.length} modules
+          </p>
           <div className="modules-grid">
-            {filteredModules.map((m, idx) => (
-              <div key={m.id} className="module-item" onClick={onBegin}>
-                <div className="module-top">
-                  <span className="module-vec">VECTOR {String(idx + 1).padStart(2, '0')}</span>
+            {filteredModules.map((m) => (
+              <button type="button" key={m.id} className="module-item" onClick={onBegin}>
+                <span className="module-top">
+                  <span className="module-vec">VECTOR {String(modules.indexOf(m) + 1).padStart(2, '0')}</span>
                   <span className="module-cat">CAT {m.category || 'A'}</span>
-                </div>
-                <h3 className="module-name">{m.name}</h3>
-                <p className="module-hook">{m.thematicHook}</p>
-                <div className="module-pledge">
+                </span>
+                <span className="module-name">{m.name}</span>
+                <span className="module-hook">{m.thematicHook}</span>
+                <span className="module-pledge">
                   <Lock size={11} color={NEON.blue} />
                   <span>SHA-256 Gated Enclave</span>
-                </div>
-                <div className="module-arrow">
+                </span>
+                <span className="module-arrow">
                   <span>Open Agent</span>
                   <ChevronRight size={13} />
-                </div>
-              </div>
+                </span>
+              </button>
             ))}
           </div>
         </section>
@@ -629,6 +635,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           font-family: ${FONTS.mono};
           font-size: 0.68rem;
           cursor: pointer;
+          margin: 0;
+          appearance: none;
           transition: all 0.2s;
         }
         .cat-btn.active {
@@ -643,7 +651,18 @@ export const HomePage: React.FC<HomePageProps> = ({
           gap: 16px;
           text-align: left;
         }
+        .filter-summary {
+          color: #F8FAFC;
+          font-size: 0.9rem;
+          margin: 0 0 16px;
+        }
         .module-item {
+          width: 100%;
+          color: inherit;
+          margin: 0;
+          appearance: none;
+          text-align: left;
+          font: inherit;
           background: rgba(8, 16, 36, 0.8);
           border: 1px solid rgba(0, 212, 255, 0.16);
           border-radius: 12px;
