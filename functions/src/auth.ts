@@ -24,6 +24,7 @@ import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
 } from "@simplewebauthn/server";
+import {attachWebhookAdminRoutes, emitWebhookEvent} from "./webhookDelivery";
 
 // Admin is initialized once in index.ts; guard against re-init
 if (!getApps().length) {
@@ -767,6 +768,11 @@ router.post("/verify-registration", strictLimiter, async (req: Request, res: Res
 
       const customToken = await createCustomTokenWithAdminClaim(userId, {authMethod: "passkey"});
       res.clearCookie("__session", {path: "/"});
+      void emitWebhookEvent({
+        type: "auth.passkey.registered",
+        subject: userId,
+        metadata: {mode: "fido2-assertion", credentialType: credentialDeviceType},
+      }).catch((err) => logger.error("Webhook emit failed (passkey.registered):", err));
       if (body.email) {
         try {
           await db.collection("passkey_challenges").doc(normalizeEmail(body.email)).delete();
@@ -1075,6 +1081,11 @@ router.post("/verify-login", strictLimiter, async (req: Request, res: Response) 
       });
       const customToken = await createCustomTokenWithAdminClaim(userId, {authMethod: "passkey"});
       res.clearCookie("__session", {path: "/"});
+      void emitWebhookEvent({
+        type: "auth.passkey.verified",
+        subject: userId,
+        metadata: {mode: "fido2-assertion"},
+      }).catch((err) => logger.error("Webhook emit failed (passkey.verified):", err));
       let resolvedEmail = "";
       try {
         const uSnap = await db.collection("users").doc(userId).get();
@@ -1168,6 +1179,8 @@ router.delete("/passkeys/:credentialId", strictLimiter, async (req: Request, res
     res.status(500).json({error: "Failed to delete passkey"});
   }
 });
+
+attachWebhookAdminRoutes(router);
 
 // Mount router at / (direct URL) and /api/auth (Hosting rewrite)
 authApp.use("/", router);

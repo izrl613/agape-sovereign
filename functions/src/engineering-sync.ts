@@ -3,6 +3,7 @@ import {defineString} from "firebase-functions/params";
 import {initializeApp} from "firebase-admin/app";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {createHash} from "node:crypto";
+import {processWebhookRetries} from "./webhookDelivery";
 
 const linearApiKey = defineString("ENGINEERING_LINEAR_API_KEY", {default: ""});
 const jiraBaseUrl = defineString("ENGINEERING_JIRA_BASE_URL", {default: ""});
@@ -174,7 +175,13 @@ export const autonomousEngineeringSync = onSchedule({
       outcomes.push({provider: provider.name, status: "failed", error: error instanceof Error ? error.message : "unknown_error"});
     }
   }
-  const summary = {project, database: "agape-sovereign", startedAt, finishedAt: new Date().toISOString(), outcomes, piiIncluded: false, secretsIncluded: false};
+  let webhookRetries = 0;
+  try {
+    webhookRetries = await processWebhookRetries();
+  } catch (error) {
+    console.error("webhook_retry_error", error instanceof Error ? error.message : "unknown_error");
+  }
+  const summary = {project, database: "agape-sovereign", startedAt, finishedAt: new Date().toISOString(), outcomes, webhookRetries, piiIncluded: false, secretsIncluded: false};
   await db.collection("engineeringSyncRuns").add({...summary, recordedAt: FieldValue.serverTimestamp()});
   const failures = outcomes.filter((x) => x.status === "failed");
   if (failures.length) throw new Error(`engineering_sync_partial_failure:${failures.map((x) => x.provider).join(",")}`);

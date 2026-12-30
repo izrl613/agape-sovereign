@@ -69,6 +69,7 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={`splash-title-${module.id}`}
       style={{
         position: 'fixed',
         inset: 0,
@@ -87,12 +88,13 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
           position: 'relative',
           width: '100%',
           maxWidth: 680,
+          maxHeight: 'calc(100dvh - 40px)',
+          overflowY: 'auto',
           background: 'rgba(8, 16, 36, 0.98)',
           border: '1px solid rgba(0, 212, 255, 0.3)',
           borderRadius: 18,
           boxShadow: '0 0 50px rgba(0, 212, 255, 0.2), inset 0 0 20px rgba(0, 212, 255, 0.05)',
           padding: 'clamp(22px, 4vw, 36px)',
-          overflow: 'hidden',
         }}
       >
         {/* Decorative Grid Line */}
@@ -151,6 +153,7 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
 
         {/* Headline */}
         <h2
+          id={`splash-title-${module.id}`}
           style={{
             margin: '0 0 10px',
             fontFamily: FONTS.orbitron,
@@ -288,6 +291,16 @@ export const ModuleSplash: React.FC<ModuleSplashProps> = ({
       </div>
       <style>{`
         @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+        [role="dialog"] button:focus-visible {
+          outline: 2px solid #00d4ff;
+          outline-offset: 4px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [role="dialog"], [role="dialog"] * {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+          }
+        }
       `}</style>
     </div>
   );

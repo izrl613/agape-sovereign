@@ -37,6 +37,8 @@
 - [x] **Strict Zero-Grey UI**: Full AEGIS/Sovereign Dark Blue (`#0B1020`) and Neon Triad theme implementation.
 - [x] **Client-Side MCP Web Worker**: Offloading cryptographic hashing & Gemini AI queries without UI jank.
 - [x] **Zero-Cost Quota Guard**: Hard 15 RPM cap and batching for Firebase free-tier stability.
+- [x] **16-Vector Schema & UI/Security Foundation (2026-12-25)**: Added `REFACTOR_PLAN.md`, `docs/corpus/16-vector-schema.md`, `frontend/theme/enforcement.ts`, and `mcp-server/audit-tool.ts` (`01a9ebd23`).
+- [x] **Broken Foundation Cleanup (2026-12-26)**: Removed `frontend/services/identityVectors.ts`, `frontend/services/quotaMonitor.ts`, and `frontend/services/verification-test.ts` (broken, unreferenced; frontend typecheck clean).
 - [x] **Production Readiness Hardening (2026-12-10)**: Restored function exports, declared missing runtime dependencies, closed unsigned-cookie / passkey-takeover / client-userId trust paths, fixed top-level admin claims, removed hard-coded admin emails, moved passkey DEK wraps to a per-device key, and repaired the Threat Radar + typecheck. Lint, typecheck, 22 tests, and frontend/functions builds all pass.
 - [x] **Regression Recovery (2026-12-10)**: Reverted the blanket authenticated Firestore rule to the full least-privilege ruleset, re-exported `authApi`/`architectApi`, restored WebAuthn/CSRF/Google Cloud runtime dependencies, and added `docs/security/INTEGRITY-REVIEW-2026-12-10.md`.
 - [x] **Production Phase Pass (2026-12-13)**: Restored the 2026-12-12 integrity review artifacts, reverted hosting cache churn, updated milestone and wiki docs. Lint, typecheck, 22 security tests, plugin registry verification, and the 16-vector secure scan all pass.
@@ -47,6 +49,14 @@
 - [x] **Production Phase Pass (2026-12-21)**: Re-verified all checks (22/22 tests, typecheck, lint) with no new errors or deprecated code found; no code changes required.
 - [x] **Static Assets & App Check Wiring (2026-12-22)**: Added favicon/apple-touch icons, PRIVACY.pdf, SPA rewrites for /login, /dashboard, /alpha, /terms, /privacy, /contact, bumped service worker cache version, wired App Check (reCAPTCHA Enterprise) headers into passkey fetches and PasskeyManager requests, un-ignored frontend/public/privacy/PRIVACY.pdf.
 - [x] **Production Phase Pass (2026-12-19)**: Re-verified all checks (22/22 tests, typecheck, lint, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
+- [x] **Privacy Cleaner, Air-Gap Lock Screen, and Functions Sync (2026-12-24)**: Added Privacy Cleaner view/service (`frontend/components/PrivacyCleanerView.tsx`, `frontend/services/privacyCleanerService.ts`) wired into the CLEANER view, `/dashboard/cleaner` route, LeftNav, and Dashboard quick action; exposed `airGated`/`lockdownReceipt` from SovereignContext and render `AirGatedLockScreen` when air-gated; fixed the Threat Radar countermeasure log double-entry (executeCountermeasure persists); regenerated `functions/lib/process-identity-vectors.js` from src (App Check + Firebase Auth fail-closed gate, stabilityScore fix).
+- [x] **Production Phase Pass (2026-12-24)**: Re-verified all checks (27 tests / 5 files, typecheck, lint, frontend build, functions build/typecheck, plugin verification, secure scan) with no new errors or deprecated code found.
+- [x] **Production Phase Pass (2026-12-25)**: Re-verified all checks (27 tests / 5 files, typecheck, lint, frontend build, functions build/typecheck, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
+- [x] **Login & HomePage A11y Updates (2026-12-27)**: Removed the optional email input from LoginPage (passkey login no longer requires an email; "Register Passkey" now always shows and uses a device-generated pseudo-email), removed the now-unused email state, and added HomePage CSS improvements (focus-visible outline, 44px touch targets, responsive tweaks, prefers-reduced-motion support).
+- [x] **Production Phase Pass (2026-12-27)**: Re-verified all checks (32 tests / 6 files, typecheck, lint, frontend build) with no new errors or deprecated code found.
+- [x] **Production Phase Pass (2026-12-28)**: Re-verified all checks (32 tests / 6 files, typecheck, lint, frontend build, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
+- [x] **Production Phase Pass (2026-12-29)**: Re-verified all checks (32 tests / 6 files, typecheck, lint, frontend build, plugin verification, secure scan) with no new errors or deprecated code found; no code changes required.
+- [x] **HomePage & ModuleSplash Accessibility Updates (2026-12-29)**: HomePage category filters now expose `aria-pressed`/`title` and a `role="status"` filter summary; module cards converted from clickable `div`s to real buttons with CSS reset; ModuleSplash dialog wired with `aria-labelledby`, made scrollable via `maxHeight`/`overflowY`, and gained focus-visible and `prefers-reduced-motion` CSS.
 - [ ] **Final Hardware-Bound Production Deploy**: Live rollout and production traffic validation on sovereign.nyc.
 - [ ] **Public Beta Launch**: Sovereign user onboarding and enclave distribution.
 
@@ -57,6 +67,7 @@
 
 - [x] **Opaque SHA256ID test alignment (2026-12-18)**: stable per-scope nonce in non-browser contexts; test updated to the uppercase opaque-ID contract. Lint, typecheck, 22 tests and both builds pass.
 - [x] **Engineering sync build fix (2026-12-21)**: removed stale GitHub constant and applied the `MAX_RECORDS` cap to all providers; functions build green.
+- [x] **Outbound webhook delivery (2026-12-25)**: HMAC-SHA256-signed, metadata-only event fan-out with SSRF guard, 15/min cap, bounded retries, admin API, Firestore default-deny, and 10 new tests (32 total).
 - [ ] **P0 — Production Trust Boundary**: Re-validate passkey/admin/session authorization, Firebase rules, App Check, CSRF, quota enforcement and secret rotation with current test evidence.
 - [ ] **P1 — Cryptographic & AI Assurance**: Independent review of envelope crypto/DEK lifecycle/SHA256ID, local Qwen-only boundary, provider consent receipts and PDF integrity.
 - [ ] **P1 — CI/CD Supply Chain**: Pin GitHub Actions, make high/critical dependency findings blocking, validate deployment provenance and rollback.

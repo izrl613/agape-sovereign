@@ -8,6 +8,7 @@ exports.architectApi = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const firebase_functions_1 = require("firebase-functions");
 const params_1 = require("firebase-functions/params");
+const webhookDelivery_1 = require("./webhookDelivery");
 /**
  * Architect AI runs on the Gemini free tier (zero marginal cost).
  * Owner setup (one time): put GEMINI_API_KEY=<free AI Studio key> in a
@@ -181,6 +182,11 @@ architectRouter.post("/", architectLimiter, async (req, res) => {
             return;
         }
         res.json({ reply, uid, model: GEMINI_MODEL });
+        void (0, webhookDelivery_1.emitWebhookEvent)({
+            type: "architect.synthesis.completed",
+            subject: uid,
+            metadata: { receiptCount: receipts.length, model: GEMINI_MODEL },
+        }).catch((err) => firebase_functions_1.logger.error("Webhook emit failed (architect.synthesis.completed):", err));
     }
     catch (error) {
         firebase_functions_1.logger.error("Architect AI Error:", error);

@@ -19,5 +19,8 @@ Each vector is processed by a Third Party Agent (TPA) and verified via specializ
 - **Per-Device DEK Wrap (v2, 2026-12-10)**: Passkey wraps use a browser-held AES-GCM key, not a shared public constant; legacy v1 wraps remain readable.
 - **Verified Admin Claims**: Admin status is read only from Firebase ID-token `admin` claims — no hard-coded email allowlist.
 
+## 📡 Webhook Delivery
+Outbound HMAC-SHA256-signed, metadata-only event fan-out to registered HTTPS endpoints. See `docs/WEBHOOK_DELIVERY.md` and `wiki/Webhooks.md`.
+
 ## 🚀 Deployment
 Detailed in `deploy-mcp.sh`. Run on a GCP VM with Ollama installed.

@@ -1,7 +1,7 @@
 # Agape Sovereign — Full Journey Changelog
 
 > _From Project Genesis to v2.0 — every commit, issue, and milestone documented._
-> _Repo created: 2026-04-20 · Last updated: 2026-12-21_
+> _Repo created: 2026-04-20 · Last updated: 2026-12-29_
 
 ---
 
@@ -15,6 +15,17 @@
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-29 | `fix` | HomePage: category filter buttons expose aria-pressed/title and a role="status" filter summary; module cards converted to real buttons with CSS reset. ModuleSplash: dialog wired with aria-labelledby, scrollable via maxHeight/overflowY, focus-visible and prefers-reduced-motion CSS. src/components/Dashboard.tsx: trailing whitespace fix |
+| 2026-12-29 | `docs` | Production phase pass (2026-12-29): 32 tests / 6 files, typecheck, lint, frontend build, plugin verification, secure scan all green; no code changes required |
+| 2026-12-28 | `docs` | Production phase pass (2026-12-28): 32 tests / 6 files, typecheck, lint, frontend build, plugin verification, secure scan all green; no code changes required |
+| 2026-12-27 | `fix` | LoginPage: removed the optional email input and dead email state; passkey login no longer requires an email, "Register Passkey" always shows using a device-generated pseudo-email; HomePage: focus-visible outline, 44px touch targets, responsive tweaks, prefers-reduced-motion CSS |
+| 2026-12-25 | `feat` | Added foundation files for 16-vector schema, UI enforcement, quota monitoring, security verification, and MCP audit tool (`REFACTOR_PLAN.md`, `docs/corpus/16-vector-schema.md`, `frontend/theme/enforcement.ts`, `mcp-server/audit-tool.ts`) |
+| 2026-12-26 | `fix` | Removed broken, unreferenced foundation files frontend/services/identityVectors.ts, frontend/services/quotaMonitor.ts, and frontend/services/verification-test.ts; frontend typecheck clean |
+| 2026-12-25 | `feat` | Added outbound HMAC-SHA256-signed, metadata-only webhook delivery with admin API, SSRF guard, 15/min cap, retries, Firestore deny rules, `Webhooks` wiki page, and 10 tests (32 total) |
+| 2026-12-25 | `refactor` | Replaced Tri-Fold Auth Gateway with a simpler single-card `/login` portal (Google, Passkey, Register Passkey, Guest) and removed the tri-fold component/CSS; lint, typecheck, 27 tests and both builds pass |
+| 2026-12-25 | `docs` | Production phase pass (2026-12-25): 27 tests / 5 files, typecheck, lint, frontend build, functions build/typecheck, plugin verification, secure scan all green; no code changes required |
+| 2026-12-24 | `feat` | Privacy Cleaner: new `frontend/services/privacyCleanerService.ts` and `frontend/components/PrivacyCleanerView.tsx`, wired into the CLEANER view, `/dashboard/cleaner` route, LeftNav, and Dashboard quick action; air-gap lock screen wiring via `airGated`/`lockdownReceipt` from SovereignContext; Threat Radar countermeasure log dedupe; `functions/lib/process-identity-vectors.js` regenerated from src (App Check + Firebase Auth fail-closed gate, stabilityScore fix) |
+| 2026-12-24 | `docs` | Production phase pass (2026-12-24): 27 tests / 5 files, typecheck, lint, frontend build, functions build/typecheck, plugin verification, secure scan all green |
 | 2026-12-21 | `fix` | Engineering sync build: removed unused `repository` constant, applied `MAX_RECORDS` cap to Linear/Jira/Notion queries; functions build, lint, typecheck, 22 tests and frontend build pass |
 | 2026-12-18 | `fix` | Opaque SHA256ID stability in non-browser contexts (in-process nonce fallback) and stale test updated to uppercase opaque-ID contract; lint, typecheck, 22 tests and both builds pass |
 | 2026-12-13 | `docs` | Automation flow update: removed duplicate one-shot "Daily codebase integrity security review", fixed Weekly codebase integrity security review (removed stray expiry), converted Project phase workflow to daily cron, added "Daily code review" (CodeRabbit-style) and "Autonomous task" (Devin-style) automations |

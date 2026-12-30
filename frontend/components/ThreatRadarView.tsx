@@ -28,7 +28,6 @@ import {
   correlateThreatsWithVectors,
   executeCountermeasure,
   loadCountermeasureLog,
-  saveCountermeasureLog,
   type AttackSurface,
   type CountermeasureExecutionReceipt,
   type CountermeasureMode,
@@ -236,9 +235,7 @@ export const ThreatRadarView: React.FC<Props> = ({ onSelectModule }) => {
     setErrorBanner(null);
     try {
       const receipt = await executeCountermeasure(chosen, sovereignId, user.id);
-      const nextLog = [receipt, ...countermeasureLog.filter((item) => item.id !== receipt.id)].slice(0, 50);
-      saveCountermeasureLog(user.id, nextLog);
-      setCountermeasureLog(nextLog);
+      setCountermeasureLog(loadCountermeasureLog(user.id));
       setLatestReceipt(receipt);
 
       const audit = await recordSecurityAudit(user.id, 'POLICY_ACTION_EXECUTED', {

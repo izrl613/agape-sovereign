@@ -2,7 +2,7 @@
 
 > **Agape Sovereign Enclave 2026**
 > Active Issue Status & Bug/Feature/Vulnerability Tracking
-> Last Synced: 2026-12-21
+> Last Synced: 2026-12-25
 
 ---
 
@@ -10,6 +10,13 @@
 
 - **Phase 4 Hardening**: Completed Nov 3, 2026 (Passed zero-knowledge cryptographic & memory sanitization audit).
 - **Phase 5 Production Rollout**: Active in-progress (DIFF engine integration, Zero-Grey UI, 15 RPM Quota Guard).
+
+---
+
+## ✅ Resolved 2026-12-25
+
+- **16-vector schema & UI/security foundation (`01a9ebd23`)**: added `REFACTOR_PLAN.md`, `docs/corpus/16-vector-schema.md`, `frontend/services/identityVectors.ts`, `frontend/services/quotaMonitor.ts`, `frontend/services/verification-test.ts`, `frontend/theme/enforcement.ts`, and `mcp-server/audit-tool.ts`.
+- **Outbound webhook delivery**: signed metadata-only fan-out implemented with admin-only registration, HTTPS/SSRF guard, 15 RPM cap, bounded retries, audit log, and tests.
 
 ---
 

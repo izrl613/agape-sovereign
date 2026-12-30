@@ -215,5 +215,14 @@ service cloud.firestore {
     match /diff_scans/{scanId} {
       allow read, write: if false;
     }
+
+    // Outbound webhook endpoint registry, secrets, and delivery audit:
+    // server-only via Admin SDK (never client-readable).
+    match /webhookEndpoints/{endpointId} {
+      allow read, write: if false;
+    }
+    match /webhookDeliveries/{deliveryId} {
+      allow read, write: if false;
+    }
   }
 }
