@@ -1,0 +1,17 @@
+{
+  "files.exclude": {
+    "**/node_modules/**": true,
+    "**/*.min.js": true
+  },
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbuild",
+  "editor.minimizeOnSave": true,
+  "typescript.strictNullChecks": true,
+  "typescript.nodeArgs": [
+    "--esModuleInterop",
+    "--allowSyntheticDefaultImports"
+  ],
+  "electron": {
+    "mainFile": "src/main/index.ts"
+  }
+}
