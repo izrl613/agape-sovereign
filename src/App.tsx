@@ -50,6 +50,7 @@ import { OfflinePage } from './components/OfflinePage';
 import { DesignGallery } from './components/DesignGallery';
 import { CommandCenter } from './components/CommandCenter';
 import { ReportReview } from './components/ReportReview';
+import { LocalAIRuntimeSettings } from './components/LocalAIRuntimeSettings';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading, setupComplete, setSetupComplete } = useAuth();
@@ -110,10 +111,12 @@ const AppRoutes = () => {
 
       {/* Protected app — all authenticated routes live under /dashboard */}
       <Route path="/architect" element={<ProtectedRoute><ArchitectAIApp /></ProtectedRoute>} />
+      <Route path="/local-ai" element={<ProtectedRoute><LocalAIRuntimeSettings /></ProtectedRoute>} />
       <Route path="/dashboard" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
         <Route path="command-center" element={<CommandCenter />} />
         <Route path="report" element={<ReportReview />} />
+        <Route path="local-ai" element={<LocalAIRuntimeSettings />} />
         <Route path="email" element={<EmailModule />} />
         <Route path="social" element={<SocialModule />} />
         <Route path="device" element={<DeviceModule />} />

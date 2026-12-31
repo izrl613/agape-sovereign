@@ -309,6 +309,7 @@ const Sidebar = ({ onOpenReport }: { onOpenReport: () => void }) => {
   const sections = [
     { id: "dashboard", icon: "⬡", label: "DASHBOARD", to: "/" },
     { id: "architect", icon: "◈", label: "ARCHITECT AI", to: "/architect" },
+    { id: "local-ai", icon: "🧠", label: "LOCAL AI RUNTIME", to: "/local-ai" },
     { id: "security", icon: "🛡️", label: "SECURITY TIPS", to: "/security-tips" },
     { id: "command", icon: "⛨", label: "COMMAND CENTER", to: "/dashboard/command-center" },
     { id: "settings", icon: "⚙", label: "SETTINGS", to: "/settings" },
