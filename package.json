@@ -32,7 +32,7 @@
   "dependencies": {
     "brew": "^0.0.8",
     "firebase": "^13.5.1",
-    "firebase-tools": "^15.39.0",
+    "firebase-tools": "^16.0.0",
     "lmstudio": "^0.0.34",
     "ocx": "^2.0.15"
   },
